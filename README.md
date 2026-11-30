@@ -157,7 +157,7 @@ Detailed step-by-step instructions are available in [docs/phase5-deployment-guid
    - Obtain your SRV connection URI: `mongodb+srv://...`
 2. **Render (Backend)**:
    - Deploy as a Web Service using either the `render.yaml` Blueprint or manual setup.
-   - Build Command: `npm install && npm run build`
+   - Build Command: `npm install --include=dev && npm run build`
    - Start Command: `npm start`
    - Set Environment Variables: `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `GEMINI_API_KEY`.
    - Health check path: `/api/v1/health`.

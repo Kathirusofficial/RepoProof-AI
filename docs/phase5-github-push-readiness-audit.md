@@ -90,7 +90,7 @@ A dedicated multi-provider regex scanner (`backend/scripts/scan-secrets.js`) aud
 1. **`.env.example` Files (Root, Backend, Frontend):**
    - Verified all `.env.example` files contain only documentation, configuration guidance, and sanitized placeholders.
 2. **`render.yaml` (Backend Blueprint):**
-   - Verified `rootDir: backend`, `buildCommand: npm install && npm run build`, `startCommand: npm start`, and `healthCheckPath: /api/v1/health`.
+   - Verified `rootDir: backend`, `buildCommand: npm install --include=dev && npm run build`, `startCommand: npm start`, and `healthCheckPath: /api/v1/health`.
    - Sensitive variables (`MONGODB_URI`, `GEMINI_API_KEY`, `GITHUB_TOKEN`, `CLIENT_URL`) specify `sync: false` or `generateValue: true`.
 3. **`frontend/vercel.json` (Frontend Blueprint):**
    - Verified framework preset `vite`, output directory `dist`, SPA rewrite rule `/(.*) -> /index.html`, and security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`).

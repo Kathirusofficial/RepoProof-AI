@@ -17,7 +17,7 @@ All 7 preflight audit categories have **PASSED**. No automatic deployment was tr
 
 | # | Audit Check | Status | Verification Summary |
 |---|---|:---:|---|
-| **1** | `render.yaml` Blueprint Specification | **PASS** | `rootDir: backend`, `npm install && npm run build`, `npm start`, `/api/v1/health` |
+| **1** | `render.yaml` Blueprint Specification | **PASS** | `rootDir: backend`, `npm install --include=dev && npm run build`, `npm start`, `/api/v1/health` |
 | **2** | Backend Environment Variable Schema | **PASS** | All required and optional production variables audited; no default fallbacks in prod |
 | **3** | Secret Hygiene & Log Masking | **PASS** | `.env` ignored, zero keys in git/source files, secrets masked in logs & endpoints |
 | **4** | MongoDB DNS Fallback Safety | **PASS** | Reactive, environment-aware fallback; system DNS preserved; no VPC side effects |
@@ -41,14 +41,14 @@ services:
     plan: free
     region: oregon
     rootDir: backend
-    buildCommand: npm install && npm run build
+    buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/v1/health
     autoDeploy: true
 ```
 
 * **Backend Root Directory:** Configured as `rootDir: backend`. Render will properly isolate the build context to `backend/`.
-* **Build Command:** Configured as `buildCommand: npm install && npm run build`. This runs `tsc` to produce `dist/index.js`.
+* **Build Command:** Configured as `buildCommand: npm install --include=dev && npm run build`. This runs `tsc` to produce `dist/index.js` while ensuring all development and type dependencies are installed even when `NODE_ENV=production`.
 * **Start Command:** Configured as `startCommand: npm start`. Executes `node dist/index.js`.
 * **Health Check Path:** Configured as `healthCheckPath: /api/v1/health`. Returns HTTP 200 with JSON payload (`status: "healthy"`).
 * **Blueprint Validation:** Matches Render Infrastructure-as-Code standards.
@@ -190,7 +190,7 @@ To complete the backend deployment on Render, execute the following steps in the
 * **Region:** `Oregon (US West)` (or closest to your MongoDB Atlas cluster region)
 * **Root Directory:** `backend`
 * **Runtime:** `Node`
-* **Build Command:** `npm install && npm run build`
+* **Build Command:** `npm install --include=dev && npm run build`
 * **Start Command:** `npm start`
 * **Instance Type:** `Free` (or Starter for persistent compute)
 * **Health Check Path:** `/api/v1/health`

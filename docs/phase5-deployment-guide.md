@@ -99,7 +99,7 @@ RepoProof AI includes a production-ready `render.yaml` at the project root:
    - **Branch**: `main`
    - **Root Directory**: `backend`
    - **Runtime**: `Node`
-   - **Build Command**: `npm install && npm run build`
+   - **Build Command**: `npm install --include=dev && npm run build`
    - **Start Command**: `npm start`
    - **Plan**: `Free` or `Starter`
    - **Health Check Path**: `/api/v1/health`
