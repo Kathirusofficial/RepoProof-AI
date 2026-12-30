@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { RefreshCw } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { RepoProvider } from './context/RepoContext';
 import { AppLayout } from './layouts/AppLayout';
 
@@ -16,6 +17,27 @@ import { SettingsPage } from './pages/SettingsPage';
 import { DeveloperReportPage } from './pages/DeveloperReportPage';
 import { PublicReportPage } from './pages/PublicReportPage';
 
+const ProtectedRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-obsidian-950 text-slate-100 flex items-center justify-center">
+        <div className="text-center space-y-3">
+          <RefreshCw className="w-7 h-7 text-proof-emerald animate-spin mx-auto" />
+          <p className="text-xs font-mono text-slate-400">Verifying session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+};
+
 export const App: React.FC = () => {
   return (
     <BrowserRouter>
@@ -28,7 +50,13 @@ export const App: React.FC = () => {
             <Route path="/verify/:token" element={<PublicReportPage />} />
 
             {/* Authenticated Application Shell */}
-            <Route element={<AppLayout />}>
+            <Route
+              element={
+                <ProtectedRoute>
+                  <AppLayout />
+                </ProtectedRoute>
+              }
+            >
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/repositories" element={<RepoExplorerPage />} />
               <Route path="/repositories/:id/analysis" element={<RepoAnalysisDetailsPage />} />

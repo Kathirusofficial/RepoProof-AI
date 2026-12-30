@@ -151,7 +151,7 @@ const AnalysisSchema: Schema = new Schema(
       errorMessage: { type: String },
     },
     aiMetadata: {
-      modelUsed: { type: String, default: 'gemini-3.1-flash-lite' },
+      modelUsed: { type: String, default: '' },
       promptTokens: { type: Number, default: 0 },
       candidateTokens: { type: Number, default: 0 },
       processingTimeMs: { type: Number, default: 0 },

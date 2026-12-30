@@ -6,9 +6,13 @@ import { env } from '../config/env';
 import { sendSuccess, sendError } from '../utils/response';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { AuthTokenPayload } from '../types';
+import { logger } from '../utils/logger';
 
 const generateToken = (payload: AuthTokenPayload): string => {
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN } as jwt.SignOptions);
+  return jwt.sign(payload, env.JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: env.JWT_EXPIRES_IN,
+  } as jwt.SignOptions);
 };
 
 export const register = async (req: Request, res: Response): Promise<void> => {
@@ -25,8 +29,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const passwordHash = await bcrypt.hash(password, salt);
 
     const newUser = await User.create({
-      email,
-      name,
+      email: email.toLowerCase().trim(),
+      name: name.trim(),
       passwordHash,
       role: 'developer',
       settings: {
@@ -57,6 +61,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       201
     );
   } catch (err: any) {
+    logger.error(`Registration failed: ${err.message}`);
     sendError(res, 'REGISTRATION_FAILED', err.message, 500);
   }
 };
@@ -65,32 +70,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
 
-    // Support demo developer login bypass in development/demo mode
-    if (email === 'demo@repoproof.ai' || email === 'developer@repoproof.ai') {
-      const demoToken = generateToken({
-        userId: 'demo-user-id-001',
-        email,
-        role: 'developer',
-      });
-
-      sendSuccess(res, {
-        user: {
-          id: 'demo-user-id-001',
-          email,
-          name: 'Alex Rivera (Demo)',
-          githubUsername: 'alexrivera-dev',
-          avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-          role: 'developer',
-          isDemo: true,
-          authMethod: 'simulated-demo',
-          settings: { theme: 'dark', publicProfile: true, emailNotifications: true },
-        },
-        token: demoToken,
-      }, 'Authenticated via Simulated Demo Pass');
-      return;
-    }
-
-    const user = await User.findOne({ email }).select('+passwordHash');
+    const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+passwordHash');
     if (!user || !user.passwordHash) {
       sendError(res, 'INVALID_CREDENTIALS', 'Invalid email or password', 401);
       return;
@@ -116,34 +96,21 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         role: user.role,
         githubUsername: user.githubUsername,
         avatarUrl: user.avatarUrl,
+        bio: user.bio,
         settings: user.settings,
       },
       token,
     }, 'Login successful');
   } catch (err: any) {
+    logger.error(`Login failed: ${err.message}`);
     sendError(res, 'LOGIN_FAILED', err.message, 500);
   }
 };
 
 export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    if (!req.user) {
+    if (!req.user?.userId) {
       sendError(res, 'UNAUTHORIZED', 'Not authenticated', 401);
-      return;
-    }
-
-    if (req.user.userId === 'demo-user-id-001') {
-      sendSuccess(res, {
-        id: 'demo-user-id-001',
-        email: req.user.email,
-        name: 'Alex Rivera (Demo)',
-        githubUsername: 'alexrivera-dev',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        role: 'developer',
-        isDemo: true,
-        authMethod: 'simulated-demo',
-        settings: { theme: 'dark', publicProfile: true, emailNotifications: true },
-      });
       return;
     }
 
@@ -153,18 +120,38 @@ export const getMe = async (req: AuthenticatedRequest, res: Response): Promise<v
       return;
     }
 
-    sendSuccess(res, user);
+    sendSuccess(res, {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      githubUsername: user.githubUsername,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
+      settings: user.settings,
+      createdAt: user.createdAt,
+    });
   } catch (err: any) {
+    logger.error(`Fetch current user failed: ${err.message}`);
     sendError(res, 'FETCH_ME_FAILED', err.message, 500);
   }
 };
 
 export const getGitHubAuthUrl = (_req: Request, res: Response): void => {
-  const clientId = env.GITHUB_CLIENT_ID || 'dummy_client_id';
-  const redirectUri = `${env.CLIENT_URL}/auth/callback`;
-  const url = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-    redirectUri
-  )}&scope=read:user,repo`;
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+    sendError(
+      res,
+      'GITHUB_OAUTH_NOT_CONFIGURED',
+      'GitHub OAuth is not configured on this server. Public repositories can still be imported directly via URL.',
+      503
+    );
+    return;
+  }
 
-  sendSuccess(res, { url, configured: Boolean(env.GITHUB_CLIENT_ID) });
+  const redirectUri = `${env.CLIENT_URL}/auth/callback`;
+  const url = `https://github.com/login/oauth/authorize?client_id=${encodeURIComponent(
+    env.GITHUB_CLIENT_ID
+  )}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=read:user,repo`;
+
+  sendSuccess(res, { url, configured: true });
 };

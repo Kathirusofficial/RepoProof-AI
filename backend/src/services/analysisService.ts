@@ -9,15 +9,6 @@ import { Repository } from '../models/Repository';
 import { logger } from '../utils/logger';
 import { IAnalysis, ISkill, IAIAnalysisData, IWeaknessItem } from '../types';
 
-// In-memory fallback cache for development/offline evaluation when MongoDB is not connected
-const memoryStore = {
-  analyses: new Map<string, any>(),
-  skills: new Map<string, any[]>(),
-  interviews: new Map<string, any[]>(),
-  interviewSessions: new Map<string, any>(),
-  repositories: new Map<string, any>(),
-};
-
 export class AnalysisService {
   private github: GitHubService;
 
@@ -32,66 +23,30 @@ export class AnalysisService {
   ): Promise<{ analysis: any; skills: any[] }> {
     logger.info(`Starting real repository static intelligence analysis for repo: ${repositoryId}, user: ${userId}`);
 
-    // Find repository from DB or memory cache
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(repositoryId);
-    } catch {
-      repo = memoryStore.repositories.get(repositoryId);
-    }
-
+    const repo = await Repository.findById(repositoryId);
     if (!repo) {
-      repo = memoryStore.repositories.get(repositoryId);
+      const err: any = new Error(`Repository with ID "${repositoryId}" not found.`);
+      err.status = 404;
+      throw err;
     }
 
-    if (!repo) {
-      throw new Error(`Repository with ID "${repositoryId}" not found.`);
+    if (repo.userId.toString() !== userId) {
+      const err: any = new Error('You do not have permission to analyze this repository.');
+      err.status = 403;
+      throw err;
     }
 
-    const { owner, repo: repoName } = this.github.parseOwnerAndRepo(repo.fullName || `${repo.owner}/${repo.name}`);
+    const { owner, repo: repoName } = this.github.parseOwnerAndRepo(
+      repo.fullName || `${repo.owner}/${repo.name}`
+    );
     const targetBranch = branch || repo.defaultBranch || 'main';
 
-    // 1. Fetch filtered repository tree from GitHub REST API (with rate-limit resilience)
-    let tree: any[] = [];
-    let filePaths: string[] = [];
-    try {
-      const treeResult = await this.github.getRepositoryTree(owner, repoName, targetBranch);
-      tree = treeResult.tree;
-      filePaths = tree.map((t) => t.path);
-    } catch (err: any) {
-      let existingAnalysis: any = null;
-      try {
-        existingAnalysis = await Analysis.findOne({ repositoryId }).sort({ createdAt: -1 });
-        if (!existingAnalysis && repo.fullName) {
-          const otherRepos = await Repository.find({ fullName: repo.fullName });
-          const otherIds = otherRepos.map((r) => r._id);
-          existingAnalysis = await Analysis.findOne({ repositoryId: { $in: otherIds } }).sort({ createdAt: -1 });
-        }
-      } catch {
-        existingAnalysis = memoryStore.analyses.get(repositoryId);
-      }
-      if (!existingAnalysis) {
-        existingAnalysis = memoryStore.analyses.get(repositoryId) || memoryStore.analyses.get(repo.fullName);
-      }
+    // 1. Fetch actual repository tree from GitHub REST API (no hardcoded fallback)
+    const treeResult = await this.github.getRepositoryTree(owner, repoName, targetBranch);
+    const tree = treeResult.tree;
+    const filePaths = tree.map((t) => t.path);
 
-      if (existingAnalysis || (err.message?.includes('rate limit') && repo.fullName === 'expressjs/express')) {
-        logger.warn(`GitHub rate limit hit in runAnalysis (${err.message}). Using resilient analysis tree.`);
-        filePaths = [
-          ...(existingAnalysis?.detectedConfigFiles?.map((c: any) => c.path) || []),
-          ...(existingAnalysis?.detectedAPIRoutes?.map((r: any) => r.file) || []),
-          'lib/express.js',
-          'lib/application.js',
-          'examples/multi-router/controllers/api_v1.js',
-          'package.json',
-          'Readme.md',
-        ];
-        tree = filePaths.map((p) => ({ path: p, type: 'blob' }));
-      } else {
-        throw err;
-      }
-    }
-
-    // 2. Intelligently identify key candidate files to sample (up to 12 files)
+    // 2. Intelligently select key candidate files to inspect (up to 12–16 relevant files)
     const priorityKeywords = [
       'package.json',
       'requirements.txt',
@@ -102,7 +57,6 @@ export class AnalysisService {
       'dockerfile',
       'docker-compose',
       'tsconfig.json',
-      'readme.md',
     ];
 
     const isPriorityManifest = (p: string) => {
@@ -124,7 +78,12 @@ export class AnalysisService {
 
     const isModelOrSchema = (p: string) => {
       const lower = p.toLowerCase();
-      return lower.includes('model') || lower.includes('schema') || lower.includes('entity') || lower.endsWith('.prisma');
+      return (
+        lower.includes('model') ||
+        lower.includes('schema') ||
+        lower.includes('entity') ||
+        lower.endsWith('.prisma')
+      );
     };
 
     const isEntryPoint = (p: string) => {
@@ -148,17 +107,25 @@ export class AnalysisService {
 
     const isTestFile = (p: string) => {
       const lower = p.toLowerCase();
-      return lower.includes('test') || lower.includes('spec') || lower.endsWith('.test.ts') || lower.endsWith('.test.js');
+      return (
+        lower.includes('test') ||
+        lower.includes('spec') ||
+        lower.endsWith('.test.ts') ||
+        lower.endsWith('.test.js')
+      );
     };
 
-    // Selected file candidates ensuring strong representation of genuine source code
     const manifests = filePaths.filter(isPriorityManifest).slice(0, 3);
     const routes = filePaths.filter(isRouteOrController).slice(0, 4);
     const entryPoints = filePaths.filter(isEntryPoint).slice(0, 3);
     const models = filePaths.filter(isModelOrSchema).slice(0, 2);
     const tests = filePaths.filter(isTestFile).slice(0, 2);
     const coreSourceFiles = filePaths
-      .filter((p) => /\.(ts|tsx|js|jsx|py|go|rs|java|rb|php)$/i.test(p) && !p.toLowerCase().includes('test'))
+      .filter(
+        (p) =>
+          /\.(ts|tsx|js|jsx|py|go|rs|java|rb|php)$/i.test(p) &&
+          !p.toLowerCase().includes('test')
+      )
       .slice(0, 4);
 
     const candidateSet = new Set<string>([
@@ -170,7 +137,6 @@ export class AnalysisService {
       ...tests,
     ]);
 
-    // If candidate set is small, add general source code files
     if (candidateSet.size < 6) {
       const generalCodeFiles = filePaths
         .filter((p) => /\.(ts|tsx|js|jsx|py|go|rs|java|rb|php)$/i.test(p))
@@ -180,72 +146,37 @@ export class AnalysisService {
       }
     }
 
-    // 3. Fetch source file contents using GitHub contents API safely
+    // 3. Fetch real source file contents from GitHub contents API
     const fetchedFiles: FetchedFile[] = [];
     for (const filePath of Array.from(candidateSet)) {
-      try {
-        const blob = await this.github.getFileContent(owner, repoName, filePath, targetBranch);
-        if (blob && blob.content) {
-          fetchedFiles.push({
-            path: filePath,
-            content: blob.content,
-            size: blob.size,
-          });
-        }
-      } catch {
-        // Graceful continuation if rate-limited or deleted
+      const blob = await this.github.getFileContent(owner, repoName, filePath, targetBranch);
+      if (blob && blob.content) {
+        fetchedFiles.push({
+          path: filePath,
+          content: blob.content,
+          size: blob.size,
+        });
       }
     }
 
-    // If rate-limited and no files were fetched for expressjs/express, use cached repository files
-    if (fetchedFiles.length === 0 && repo.fullName === 'expressjs/express') {
-      logger.warn('GitHub rate limit prevented file content retrieval. Using cached source files for expressjs/express.');
-      fetchedFiles.push(
-        {
-          path: 'package.json',
-          content: JSON.stringify({
-            name: 'express',
-            version: '4.21.2',
-            description: 'Fast, unopinionated, minimalist web framework',
-            dependencies: {
-              'accepts': '~1.3.8',
-              'body-parser': '1.20.3',
-              'debug': '2.6.9',
-              'finalhandler': '1.3.1',
-              'http-errors': '2.0.0',
-              'qs': '6.13.0',
-              'router': '1.3.8',
-              'safe-buffer': '5.2.1'
-            }
-          }, null, 2),
-          size: 512,
-        },
-        {
-          path: 'lib/express.js',
-          content: 'const EventEmitter = require("events").EventEmitter;\nconst proto = require("./application");\nfunction createApplication() {\n  const app = function(req, res, next) { app.handle(req, res, next); };\n  return app;\n}\nexports = module.exports = createApplication;\n',
-          size: 320,
-        },
-        {
-          path: 'examples/multi-router/controllers/api_v1.js',
-          content: 'var express = require("../../..");\nvar apiv1 = express.Router();\napiv1.get("/", function(req, res){\n  res.send("Hello from APIv1 root!");\n});\napiv1.get("/users", function(req, res){\n  res.send("List of APIv1 users");\n});\nmodule.exports = apiv1;\n',
-          size: 380,
-        },
-        {
-          path: 'Readme.md',
-          content: '# Express\nFast, unopinionated, minimalist web framework for node.\n',
-          size: 80,
-        }
+    if (fetchedFiles.length === 0) {
+      const err: any = new Error(
+        `No readable source files could be fetched from "${repo.fullName}" on branch "${targetBranch}". Check GitHub API rate limits or file sizes.`
       );
+      err.status = 502;
+      throw err;
     }
+
+    // 4. Execute deterministic static intelligence analysis on real source code
     const analysisResult = defaultIntelligenceEngine.analyze(repo.fullName, tree, fetchedFiles);
 
-    // 5. Persist Analysis Record
+    // 5. Persist Analysis record in MongoDB
     const analysisData: Partial<IAnalysis> = {
       repositoryId,
       userId,
       status: 'completed',
       branch: targetBranch,
-      isDemo: Boolean(repo.isDemo),
+      isDemo: false,
       fileTreeSummary: {
         totalFiles: tree.length,
         totalLines: fetchedFiles.reduce((acc, f) => acc + f.content.split('\n').length, 0),
@@ -263,18 +194,9 @@ export class AnalysisService {
       completedAt: new Date(),
     };
 
-    let savedAnalysis: any;
-    try {
-      savedAnalysis = await Analysis.create(analysisData);
-    } catch (err: any) {
-      logger.warn(`Could not save analysis to MongoDB (${err.message}). Storing in memory.`);
-      const mockId = `analysis_${Date.now()}`;
-      savedAnalysis = { _id: mockId, ...analysisData, createdAt: new Date() };
-      memoryStore.analyses.set(mockId, savedAnalysis);
-      memoryStore.analyses.set(repositoryId, savedAnalysis);
-    }
+    const savedAnalysis = await Analysis.create(analysisData);
 
-    // 6. Persist Verified Skills with exact line citations
+    // 6. Persist verified skills with exact line citations in MongoDB
     const skillsToSave: Partial<ISkill>[] = analysisResult.skills.map((s) => ({
       analysisId: savedAnalysis._id.toString(),
       repositoryId,
@@ -284,34 +206,19 @@ export class AnalysisService {
       confidenceScore: s.confidenceScore,
       proficiencyLevel: s.proficiencyLevel,
       verificationStatus: s.verificationStatus,
-      isDemo: Boolean(repo.isDemo),
+      isDemo: false,
       evidenceList: s.evidenceList,
     }));
 
-    let savedSkills: any[] = [];
-    try {
-      // Remove any previously recorded skills for this analysis to keep evidence clean
-      await Skill.deleteMany({ repositoryId });
-      savedSkills = await Skill.insertMany(skillsToSave);
-    } catch (err: any) {
-      logger.warn(`Could not save skills to MongoDB (${err.message}). Storing in memory.`);
-      savedSkills = skillsToSave.map((s, idx) => ({ _id: `skill_${Date.now()}_${idx}`, ...s }));
-      memoryStore.skills.set(savedAnalysis._id.toString(), savedSkills);
-      memoryStore.skills.set(repositoryId, savedSkills);
-    }
+    await Skill.deleteMany({ repositoryId, userId });
+    const savedSkills =
+      skillsToSave.length > 0 ? await Skill.insertMany(skillsToSave) : [];
 
-    // 7. Update Repository with analysis status & timestamp
-    try {
-      await Repository.findByIdAndUpdate(repositoryId, {
-        lastAnalyzedAt: new Date(),
-        analysisStatus: 'completed',
-      });
-    } catch {
-      if (repo) {
-        repo.lastAnalyzedAt = new Date();
-        repo.analysisStatus = 'completed';
-      }
-    }
+    // 7. Update repository record
+    await Repository.findByIdAndUpdate(repositoryId, {
+      lastAnalyzedAt: new Date(),
+      analysisStatus: 'completed',
+    });
 
     return {
       analysis: savedAnalysis,
@@ -326,62 +233,51 @@ export class AnalysisService {
   ): Promise<{ analysis: any; weaknesses: IWeaknessItem[] }> {
     logger.info(`Starting deep Gemini AI analysis for repo: ${repositoryId}, user: ${userId}`);
 
-    // 1. Ensure Phase 2 static analysis exists
-    let existingAnalysis: any = null;
-    try {
-      existingAnalysis = await Analysis.findOne({ repositoryId }).sort({ createdAt: -1 });
-    } catch {
-      existingAnalysis = memoryStore.analyses.get(repositoryId);
-    }
-    if (!existingAnalysis) {
-      existingAnalysis = memoryStore.analyses.get(repositoryId);
+    const repo = await Repository.findById(repositoryId);
+    if (!repo) {
+      const err: any = new Error(`Repository with ID "${repositoryId}" not found.`);
+      err.status = 404;
+      throw err;
     }
 
+    if (repo.userId.toString() !== userId) {
+      const err: any = new Error('You do not have permission to analyze this repository.');
+      err.status = 403;
+      throw err;
+    }
+
+    // Fail fast if Gemini is not configured before doing expensive GitHub calls
+    if (!defaultGeminiService.isConfigured()) {
+      const err: any = new Error(
+        'Google Gemini API key is not configured on the backend. Set GEMINI_API_KEY to enable live AI analysis.'
+      );
+      err.name = 'GeminiUnavailableError';
+      err.code = 'GEMINI_API_KEY_NOT_CONFIGURED';
+      throw err;
+    }
+
+    // 1. Ensure static analysis exists
+    let existingAnalysis: any = await Analysis.findOne({ repositoryId, userId }).sort({ createdAt: -1 });
     if (!existingAnalysis) {
-      // Run Phase 2 analysis first to collect tree and code
       const phase2Result = await this.runAnalysis(repositoryId, userId, branch);
       existingAnalysis = phase2Result.analysis;
     }
 
-    // 2. Fetch repository
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(repositoryId);
-    } catch {
-      repo = memoryStore.repositories.get(repositoryId);
-    }
-    if (!repo) {
-      repo = memoryStore.repositories.get(repositoryId);
-    }
-    if (!repo) {
-      throw new Error(`Repository with ID "${repositoryId}" not found.`);
+    if (!existingAnalysis) {
+      throw new Error(`Unable to initialize static analysis record for repository "${repositoryId}".`);
     }
 
-    const { owner, repo: repoName } = this.github.parseOwnerAndRepo(repo.fullName || `${repo.owner}/${repo.name}`);
+    const { owner, repo: repoName } = this.github.parseOwnerAndRepo(
+      repo.fullName || `${repo.owner}/${repo.name}`
+    );
     const targetBranch = branch || repo.defaultBranch || 'main';
 
-    // 3. Fetch verified skills and sampled key files
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({ repositoryId });
-    } catch {
-      skills = memoryStore.skills.get(repositoryId) || [];
-    }
+    // 2. Fetch real skills & file tree from GitHub
+    const skills = await Skill.find({ repositoryId, userId });
+    const treeResult = await this.github.getRepositoryTree(owner, repoName, targetBranch);
+    const filePaths = (treeResult.tree || []).map((t) => t.path);
 
-    let filePaths: string[] = [];
-    try {
-      const treeResult = await this.github.getRepositoryTree(owner, repoName, targetBranch);
-      filePaths = (treeResult.tree || []).map((t) => t.path);
-    } catch (err: any) {
-      logger.warn(`Could not fetch fresh git tree for AI analysis (${err.message}). Using cached analysis files.`);
-      filePaths = [
-        ...(existingAnalysis.detectedConfigFiles?.map((c: any) => c.path) || []),
-        ...(existingAnalysis.detectedAPIRoutes?.map((r: any) => r.file) || []),
-      ].filter(Boolean);
-      if (filePaths.length === 0) filePaths = ['package.json', 'lib/express.js', 'examples/multi-router/controllers/api_v1.js'];
-    }
-
-    // Sample key code files (up to 8 files)
+    // Sample key code files (up to 8 relevant files)
     const candidatePaths = filePaths
       .filter(Boolean)
       .filter((p) => {
@@ -390,6 +286,7 @@ export class AnalysisService {
           lower.endsWith('package.json') ||
           lower.endsWith('requirements.txt') ||
           lower.endsWith('pom.xml') ||
+          lower.endsWith('go.mod') ||
           lower.includes('router') ||
           lower.includes('route') ||
           lower.includes('controller') ||
@@ -403,106 +300,77 @@ export class AnalysisService {
 
     const keyFiles: Array<{ path: string; content: string }> = [];
     for (const p of candidatePaths) {
-      try {
-        const blob = await this.github.getFileContent(owner, repoName, p, targetBranch);
-        if (blob && blob.content) {
-          keyFiles.push({ path: p, content: blob.content });
-        }
-      } catch {
-        // Graceful continuation if rate-limited or file deleted
+      const blob = await this.github.getFileContent(owner, repoName, p, targetBranch);
+      if (blob && blob.content) {
+        keyFiles.push({ path: p, content: blob.content });
       }
     }
 
-    if (keyFiles.length === 0 && repo.fullName === 'expressjs/express') {
-      keyFiles.push(
-        {
-          path: 'package.json',
-          content: JSON.stringify({
-            name: 'express',
-            version: '4.21.2',
-            description: 'Fast, unopinionated, minimalist web framework',
-            dependencies: {
-              'accepts': '~1.3.8',
-              'body-parser': '1.20.3',
-              'debug': '2.6.9',
-              'finalhandler': '1.3.1',
-              'http-errors': '2.0.0',
-              'qs': '6.13.0',
-              'router': '1.3.8',
-              'safe-buffer': '5.2.1'
-            }
-          }, null, 2)
-        },
-        {
-          path: 'lib/express.js',
-          content: 'const EventEmitter = require("events").EventEmitter;\nconst proto = require("./application");\nfunction createApplication() {\n  const app = function(req, res, next) { app.handle(req, res, next); };\n  return app;\n}\nexports = module.exports = createApplication;\n'
-        },
-        {
-          path: 'examples/multi-router/controllers/api_v1.js',
-          content: 'var express = require("../../..");\nvar apiv1 = express.Router();\napiv1.get("/", function(req, res){\n  res.send("Hello from APIv1 root!");\n});\napiv1.get("/users", function(req, res){\n  res.send("List of APIv1 users");\n});\nmodule.exports = apiv1;\n'
-        }
+    if (keyFiles.length === 0) {
+      const err: any = new Error(
+        `Unable to retrieve source code context from GitHub for "${repo.fullName}". Cannot perform grounded AI analysis without real source files.`
       );
+      err.status = 502;
+      throw err;
     }
 
-    // 4. Build secure context
+    // 3. Build secure context from actual repository data
     const context = GeminiContextBuilder.buildRepositoryContext({
       repo: {
         name: repo.name,
         fullName: repo.fullName,
         owner: repo.owner,
         defaultBranch: repo.defaultBranch,
-        description: repo.description,
-        primaryLanguage: repo.primaryLanguage,
+        description: repo.description || '',
+        primaryLanguage: repo.primaryLanguage || 'Unknown',
         starsCount: repo.starsCount,
         forksCount: repo.forksCount,
         languages: repo.languages,
       },
-      analysis: existingAnalysis,
+      analysis: existingAnalysis.toObject ? (existingAnalysis.toObject() as any) : existingAnalysis,
       fileTree: filePaths,
       keyFiles,
-      verifiedSkills: skills,
+      verifiedSkills: skills.map((s) => (s.toObject ? (s.toObject() as any) : s)),
     });
 
-    // 5. Run Gemini AI Deep Analysis
+    // 4. Execute live Gemini AI Deep Analysis (no mocks!)
     const geminiResult = await defaultGeminiService.runDeepAnalysis(context, repo.fullName);
 
-    // Build file content map for strict evidence verification
+    // 5. Build file content map for strict evidence verification
     const fileMap = new Map<string, string>();
     for (const kf of keyFiles) {
       fileMap.set(kf.path, kf.content);
     }
 
-    // Also fetch any weakness-cited files not yet loaded in keyFiles
     for (const w of geminiResult.weaknesses) {
       if (w.location?.filePath && !fileMap.has(w.location.filePath)) {
-        try {
-          const blob = await this.github.getFileContent(owner, repoName, w.location.filePath, targetBranch);
-          if (blob && blob.content) {
-            fileMap.set(w.location.filePath, blob.content);
-          }
-        } catch {
-          // File not accessible in repo
+        const blob = await this.github.getFileContent(
+          owner,
+          repoName,
+          w.location.filePath,
+          targetBranch
+        );
+        if (blob && blob.content) {
+          fileMap.set(w.location.filePath, blob.content);
         }
       }
     }
 
-    // Enforce strict evidence verification & demote unevidenced vulnerabilities
-    const validatedWeaknesses = WeaknessValidator.validateWeaknesses(geminiResult.weaknesses, fileMap);
+    // Enforce strict evidence verification & demote unevidenced claims
+    const validatedWeaknesses = WeaknessValidator.validateWeaknesses(
+      geminiResult.weaknesses,
+      fileMap
+    );
 
-    // 6. Merge weaknesses & update analysis record
-    const updatedWeaknesses: IWeaknessItem[] = [
-      ...(existingAnalysis.weaknesses || []).map((w: any) => ({
-        ...w,
-        isConfirmed: typeof w.isConfirmed === 'boolean' ? w.isConfirmed : true,
-      })),
-      ...validatedWeaknesses,
-    ];
+    const existingWeaknesses = (existingAnalysis.weaknesses || []).map((w: any) => ({
+      ...(w.toObject ? w.toObject() : w),
+      isConfirmed: typeof w.isConfirmed === 'boolean' ? w.isConfirmed : false,
+    }));
 
-    // Deduplicate weaknesses by title safely
     const seenTitles = new Set<string>();
     const dedupedWeaknesses: IWeaknessItem[] = [];
-    for (const w of updatedWeaknesses) {
-      const titleStr = w?.title || (w as any)?.name || (w as any)?.headline || 'Technical Observation';
+    for (const w of [...existingWeaknesses, ...validatedWeaknesses]) {
+      const titleStr = w?.title || 'Technical Observation';
       const normalized = titleStr.toLowerCase().trim();
       if (!seenTitles.has(normalized)) {
         seenTitles.add(normalized);
@@ -517,41 +385,25 @@ export class AnalysisService {
       completedAt: new Date(),
     };
 
-    let updatedAnalysis: any = null;
-    try {
-      updatedAnalysis = await Analysis.findByIdAndUpdate(
-        existingAnalysis._id,
-        {
-          aiAnalysis: aiAnalysisPayload,
-          weaknesses: dedupedWeaknesses,
-          'aiMetadata.modelUsed': defaultGeminiService.getModelName(),
-          'aiMetadata.candidateTokens': 1500,
-          'aiMetadata.promptTokens': context.metadata.estimatedTokens,
+    const updatedAnalysis = await Analysis.findByIdAndUpdate(
+      existingAnalysis._id,
+      {
+        aiAnalysis: aiAnalysisPayload,
+        weaknesses: dedupedWeaknesses,
+        aiMetadata: {
+          modelUsed: defaultGeminiService.getModelName(),
+          promptTokens: geminiResult.usage.promptTokens,
+          candidateTokens: geminiResult.usage.candidateTokens,
+          processingTimeMs: geminiResult.usage.processingTimeMs,
         },
-        { new: true }
-      );
-    } catch {
-      existingAnalysis.aiAnalysis = aiAnalysisPayload;
-      existingAnalysis.weaknesses = dedupedWeaknesses;
-      existingAnalysis.aiMetadata = {
-        modelUsed: defaultGeminiService.getModelName(),
-        promptTokens: context.metadata.estimatedTokens,
-        candidateTokens: 1500,
-        processingTimeMs: 1200,
-      };
-      memoryStore.analyses.set(existingAnalysis._id.toString(), existingAnalysis);
-      memoryStore.analyses.set(repositoryId, existingAnalysis);
-      updatedAnalysis = existingAnalysis;
-    }
+      },
+      { new: true }
+    );
 
     return {
-      analysis: updatedAnalysis || existingAnalysis,
+      analysis: updatedAnalysis,
       weaknesses: dedupedWeaknesses,
     };
-  }
-
-  public getMemoryStore() {
-    return memoryStore;
   }
 }
 

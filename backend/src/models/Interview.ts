@@ -40,7 +40,8 @@ const InterviewSchema: Schema = new Schema(
     },
     fileCitation: {
       type: String,
-      required: true,
+      required: false,
+      default: '',
     },
     codeSnippet: {
       type: String,

@@ -348,34 +348,30 @@ async function runPhase5Tests() {
   // -------------------------------------------------------------------------
   console.log('\n--- Suite 7: Phase 1–4 Core Capability Regression ---');
 
-  // Test 7.1: Auth login with standard developer account
+  // Test 7.1: Register and login with a real ephemeral account (no seeded demo user)
   let authToken = null;
+  const testEmail = `qa.deploy.${Date.now()}@repoproof.test`;
+  const testPassword = 'StrongTestPassword123!';
   try {
+    const regRes = await axios.post(`${BASE_URL}/auth/register`, {
+      email: testEmail,
+      password: testPassword,
+      name: 'QA Production Auditor',
+    });
+    assert(
+      regRes.status === 201 && Boolean(regRes.data?.data?.token),
+      'User registration creates account and returns JWT token',
+      `Registered: ${testEmail}`
+    );
+
     const loginRes = await axios.post(`${BASE_URL}/auth/login`, {
-      email: 'developer@repoproof.ai',
-      password: 'Password123!',
+      email: testEmail,
+      password: testPassword,
     });
     authToken = loginRes.data?.data?.token;
     assert(Boolean(authToken), 'User login succeeds and returns valid JWT token', 'JWT received successfully');
   } catch (err) {
-    assert(false, 'User login succeeds', err.response?.data?.error?.message || err.message);
-  }
-
-  // Test 7.2: User registration endpoint
-  try {
-    const uniqueEmail = `qa.deploy.${Date.now()}@repoproof.ai`;
-    const regRes = await axios.post(`${BASE_URL}/auth/register`, {
-      email: uniqueEmail,
-      password: 'Password123!',
-      name: 'QA Production Auditor',
-    });
-    assert(
-      regRes.status === 201 && regRes.data?.data?.token,
-      'User registration creates account and returns JWT token',
-      `Registered: ${uniqueEmail}`
-    );
-  } catch (err) {
-    assert(false, 'User registration creates account', err.response?.data?.error?.message || err.message);
+    assert(false, 'User registration/login succeeds', err.response?.data?.error?.message || err.message);
   }
 
   // Test 7.3: Ingest or lookup repo & generate report to test sharing lifecycle

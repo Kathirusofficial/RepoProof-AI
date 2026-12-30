@@ -10,28 +10,13 @@ import { logger } from '../utils/logger';
 
 export const listRepositories = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const type = (req.query.type as string) || 'all';
-
-    let repos = [];
-    try {
-      const query: any = { userId };
-      if (type === 'live') {
-        query.isDemo = { $ne: true };
-      } else if (type === 'demo') {
-        query.isDemo = true;
-      }
-      repos = await Repository.find(query).sort({ updatedAt: -1 });
-    } catch {
-      const memStore = defaultAnalysisService.getMemoryStore();
-      repos = Array.from(memStore.repositories.values()).filter((r: any) => {
-        if (r.userId !== userId) return false;
-        if (type === 'live') return r.isDemo !== true;
-        if (type === 'demo') return r.isDemo === true;
-        return true;
-      });
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
+    const repos = await Repository.find({ userId, isDemo: { $ne: true } }).sort({ updatedAt: -1 });
     sendSuccess(res, repos, 'Repositories fetched successfully');
   } catch (err: any) {
     sendError(res, 'FETCH_REPOS_FAILED', err.message, 500);
@@ -40,9 +25,13 @@ export const listRepositories = async (req: AuthenticatedRequest, res: Response)
 
 export const importRepository = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const repoUrlOrName = req.body.repoUrlOrName || req.body.repositoryUrl || req.body.url;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const repoUrlOrName = req.body.repoUrlOrName || req.body.repositoryUrl || req.body.url;
     if (!repoUrlOrName || typeof repoUrlOrName !== 'string') {
       sendError(res, 'INVALID_INPUT', 'A valid GitHub repository URL or owner/repo string is required', 400);
       return;
@@ -51,60 +40,21 @@ export const importRepository = async (req: AuthenticatedRequest, res: Response)
     // SSRF-safe parsing and domain validation
     const { owner, repo } = defaultGitHubService.parseOwnerAndRepo(repoUrlOrName);
 
-    // Fetch actual repository metadata and languages from GitHub REST API
-    let meta: any = null;
-    let languagesMap: any = {};
-    try {
-      meta = await defaultGitHubService.getRepository(owner, repo);
-      languagesMap = await defaultGitHubService.getRepositoryLanguages(owner, repo);
-    } catch (apiErr: any) {
-      // If GitHub rate limit was hit, check if this repository was already ingested in cache/DB
-      const fullName = `${owner}/${repo}`;
-      let cached: any = null;
-      try {
-        cached = await Repository.findOne({ fullName });
-      } catch {
-        cached = defaultAnalysisService.getMemoryStore().repositories.get(fullName);
-      }
-      if (!cached) {
-        cached = defaultAnalysisService.getMemoryStore().repositories.get(fullName);
-      }
+    // Fetch real repository metadata & languages from GitHub REST API (no mock/stale fallback)
+    const meta = await defaultGitHubService.getRepository(owner, repo);
+    const languagesMap = await defaultGitHubService.getRepositoryLanguages(owner, repo);
 
-      if (cached && apiErr.message?.includes('rate limit')) {
-        logger.warn(`GitHub API rate limited. Utilizing cached metadata for "${fullName}".`);
-        meta = {
-          id: cached.githubRepoId || 123456,
-          name: cached.name,
-          full_name: cached.fullName,
-          owner: { login: cached.owner },
-          html_url: cached.htmlUrl,
-          description: cached.description,
-          language: cached.primaryLanguage,
-          stargazers_count: cached.starsCount,
-          forks_count: cached.forksCount,
-          default_branch: cached.defaultBranch,
-        };
-        languagesMap = (cached.languages || []).reduce((acc: any, l: any) => ({ ...acc, [l.name]: l.bytes || 100 }), {});
-      } else {
-        throw apiErr;
-      }
-    }
-
-    // Compute language percentages
-    const totalBytes = Object.values(languagesMap).reduce((acc: number, bytes: any) => acc + (Number(bytes) || 0), 0);
+    const totalBytes = Object.values(languagesMap).reduce(
+      (acc: number, bytes: any) => acc + (Number(bytes) || 0),
+      0
+    );
     const languages = Object.entries(languagesMap).map(([name, bytes]: [string, any]) => ({
       name,
       bytes: Number(bytes) || 0,
       percentage: totalBytes > 0 ? Math.round(((Number(bytes) || 0) / totalBytes) * 1000) / 10 : 0,
     }));
 
-    // Check for duplicate repository import
-    let existingRepo: any = null;
-    try {
-      existingRepo = await Repository.findOne({ userId, fullName: meta.full_name });
-    } catch {
-      existingRepo = defaultAnalysisService.getMemoryStore().repositories.get(meta.full_name);
-    }
+    const existingRepo = await Repository.findOne({ userId, fullName: meta.full_name });
 
     const repoPayload = {
       userId,
@@ -125,23 +75,14 @@ export const importRepository = async (req: AuthenticatedRequest, res: Response)
       lastSyncedAt: new Date(),
     };
 
-    let savedRepo: any;
+    let savedRepo;
     let isDuplicate = false;
 
-    try {
-      if (existingRepo) {
-        isDuplicate = true;
-        savedRepo = await Repository.findByIdAndUpdate(existingRepo._id, repoPayload, { new: true });
-      } else {
-        savedRepo = await Repository.create(repoPayload);
-      }
-    } catch (err: any) {
-      logger.warn(`Could not save repo to MongoDB (${err.message}). Storing in memory.`);
-      const mockId = existingRepo ? existingRepo._id : `repo_${Date.now()}`;
-      isDuplicate = Boolean(existingRepo);
-      savedRepo = { _id: mockId, ...repoPayload, createdAt: existingRepo?.createdAt || new Date() };
-      defaultAnalysisService.getMemoryStore().repositories.set(mockId, savedRepo);
-      defaultAnalysisService.getMemoryStore().repositories.set(meta.full_name, savedRepo);
+    if (existingRepo) {
+      isDuplicate = true;
+      savedRepo = await Repository.findByIdAndUpdate(existingRepo._id, repoPayload, { new: true });
+    } else {
+      savedRepo = await Repository.create(repoPayload);
     }
 
     const message = isDuplicate
@@ -151,9 +92,19 @@ export const importRepository = async (req: AuthenticatedRequest, res: Response)
     sendSuccess(res, savedRepo, message, isDuplicate ? 200 : 201);
   } catch (err: any) {
     logger.error(`Import failed: ${err.message}`);
-    const isNotFound = err.status === 404 || /not found|inaccessible|does not exist/i.test(err.message);
-    const statusCode = isNotFound ? 404 : 400;
-    sendError(res, isNotFound ? 'REPO_NOT_FOUND' : 'IMPORT_FAILED', err.message, statusCode);
+    const statusCode =
+      err.status === 429 || err.code === 'GITHUB_RATE_LIMITED'
+        ? 429
+        : err.status === 404 || /not found|inaccessible|does not exist/i.test(err.message)
+        ? 404
+        : 400;
+    const errorCode =
+      statusCode === 429
+        ? 'GITHUB_RATE_LIMITED'
+        : statusCode === 404
+        ? 'REPO_NOT_FOUND'
+        : 'IMPORT_FAILED';
+    sendError(res, errorCode, err.message, statusCode);
   }
 };
 
@@ -161,36 +112,31 @@ export const getRepositoryById = async (req: AuthenticatedRequest, res: Response
   try {
     const id = req.params.id as string;
     const userId = req.user?.userId;
-
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(id);
-    } catch {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
-    if (!repo) {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
+    const repo = await Repository.findById(id);
     if (!repo) {
       sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
       return;
     }
 
-    // Ownership check: prevent access to private repos owned by another user
-    if (repo.isPrivate && repo.userId.toString() !== userId) {
-      sendError(res, 'FORBIDDEN', 'Access to private repository denied', 403);
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this repository', 403);
       return;
     }
 
-    const rateLimit = defaultGitHubService.getRateLimitStatus();
-
     sendSuccess(res, {
-      ...repo.toObject ? repo.toObject() : repo,
-      rateLimit,
+      ...repo.toObject(),
+      rateLimit: defaultGitHubService.getRateLimitStatus(),
     });
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_REPO_FAILED', err.message, 500);
   }
 };
@@ -199,30 +145,25 @@ export const getRepositoryFiles = async (req: AuthenticatedRequest, res: Respons
   try {
     const id = req.params.id as string;
     const userId = req.user?.userId;
-
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(id);
-    } catch {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
-    if (!repo) {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
+    const repo = await Repository.findById(id);
     if (!repo) {
       sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
       return;
     }
 
-    // Ownership check for private repositories
-    if (repo.isPrivate && repo.userId.toString() !== userId) {
-      sendError(res, 'FORBIDDEN', 'Access denied to private repository', 403);
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'Access denied to this repository', 403);
       return;
     }
 
-    const { owner, repo: repoName } = defaultGitHubService.parseOwnerAndRepo(repo.fullName || `${repo.owner}/${repo.name}`);
+    const { owner, repo: repoName } = defaultGitHubService.parseOwnerAndRepo(
+      repo.fullName || `${repo.owner}/${repo.name}`
+    );
     const treeResult = await defaultGitHubService.getRepositoryTree(owner, repoName, repo.defaultBranch);
 
     const codeFiles = treeResult.tree.filter((item) => item.type === 'blob');
@@ -246,77 +187,78 @@ export const getRepositoryFiles = async (req: AuthenticatedRequest, res: Respons
       rateLimit: defaultGitHubService.getRateLimitStatus(),
     });
   } catch (err: any) {
-    sendError(res, 'FETCH_FILES_FAILED', err.message, 400);
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
+    const statusCode = /rate limit/i.test(err.message) ? 429 : 400;
+    sendError(res, statusCode === 429 ? 'GITHUB_RATE_LIMITED' : 'FETCH_FILES_FAILED', err.message, statusCode);
   }
 };
 
 export const analyzeRepository = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const { branch } = req.body || {};
-
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(id);
-    } catch {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
-    if (!repo) {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
-    if (!repo) {
-      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
       return;
     }
 
-    // Run real static analysis and code evidence engine
+    const { branch } = req.body || {};
     const result = await defaultAnalysisService.runAnalysis(id, userId, branch);
 
     sendSuccess(res, result, 'Repository static analysis and code evidence extraction completed successfully');
   } catch (err: any) {
     logger.error(`Analysis failed for ${req.params.id}: ${err.message}`);
-    sendError(res, 'ANALYSIS_FAILED', err.message, 500);
+    const statusCode =
+      err.status || (err.name === 'CastError' ? 404 : /rate limit/i.test(err.message) ? 429 : 500);
+    sendError(res, err.code || 'ANALYSIS_FAILED', err.message, statusCode);
   }
 };
 
 export const getRepositoryEvidence = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({ repositoryId: id });
-    } catch {
-      skills = defaultAnalysisService.getMemoryStore().skills.get(id) || [];
-    }
-    if (!skills || skills.length === 0) {
-      skills = defaultAnalysisService.getMemoryStore().skills.get(id) || [];
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
-    let analysis: any = null;
-    try {
-      analysis = await Analysis.findOne({ repositoryId: id }).sort({ createdAt: -1 });
-    } catch {
-      analysis = defaultAnalysisService.getMemoryStore().analyses.get(id);
+    const repo = await Repository.findById(id);
+    if (!repo) {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
     }
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this repository', 403);
+      return;
+    }
+
+    const skills = await Skill.find({ repositoryId: id, userId });
+    const analysis = await Analysis.findOne({ repositoryId: id, userId }).sort({ createdAt: -1 });
 
     sendSuccess(res, {
       repositoryId: id,
       totalEvidenceCount: skills.reduce((acc, s) => acc + (s.evidenceList?.length || 0), 0),
       verifiedSkills: skills,
-      analysisSummary: analysis ? {
-        detectedArchitecture: analysis.detectedArchitecture,
-        detectedFrameworks: analysis.detectedFrameworks,
-        detectedAPIRoutes: analysis.detectedAPIRoutes,
-        detectedDatabases: analysis.detectedDatabases,
-        detectedAuthPatterns: analysis.detectedAuthPatterns,
-        qualityMetrics: analysis.qualityMetrics,
-      } : null,
+      analysisSummary: analysis
+        ? {
+            detectedArchitecture: analysis.detectedArchitecture,
+            detectedFrameworks: analysis.detectedFrameworks,
+            detectedAPIRoutes: analysis.detectedAPIRoutes,
+            detectedDatabases: analysis.detectedDatabases,
+            detectedAuthPatterns: analysis.detectedAuthPatterns,
+            qualityMetrics: analysis.qualityMetrics,
+          }
+        : null,
     });
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_EVIDENCE_FAILED', err.message, 500);
   }
 };
@@ -357,7 +299,8 @@ export const lookupPublicRepository = async (req: AuthenticatedRequest, res: Res
       rateLimit: defaultGitHubService.getRateLimitStatus(),
     });
   } catch (err: any) {
-    sendError(res, 'LOOKUP_FAILED', err.message, 400);
+    const statusCode = err.status === 429 ? 429 : err.status === 404 ? 404 : 400;
+    sendError(res, err.code || 'LOOKUP_FAILED', err.message, statusCode);
   }
 };
 
@@ -365,19 +308,28 @@ export const deleteRepository = async (req: AuthenticatedRequest, res: Response)
   try {
     const id = req.params.id as string;
     const userId = req.user?.userId;
-
-    try {
-      await Repository.findOneAndDelete({ _id: id, userId });
-      await Analysis.deleteMany({ repositoryId: id });
-      await Skill.deleteMany({ repositoryId: id });
-    } catch {
-      defaultAnalysisService.getMemoryStore().repositories.delete(id);
-      defaultAnalysisService.getMemoryStore().analyses.delete(id);
-      defaultAnalysisService.getMemoryStore().skills.delete(id);
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
+
+    const deleted = await Repository.findOneAndDelete({ _id: id, userId });
+    if (!deleted) {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found or unauthorized', 404);
+      return;
+    }
+
+    await Promise.all([
+      Analysis.deleteMany({ repositoryId: id, userId }),
+      Skill.deleteMany({ repositoryId: id, userId }),
+    ]);
 
     sendSuccess(res, { id }, 'Repository removed successfully');
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'DELETE_FAILED', err.message, 500);
   }
 };
@@ -385,31 +337,13 @@ export const deleteRepository = async (req: AuthenticatedRequest, res: Response)
 export const triggerAIAnalysis = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const { branch } = req.body;
-
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(id);
-    } catch {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
-    if (!repo) {
-      repo = defaultAnalysisService.getMemoryStore().repositories.get(id);
-    }
-
-    if (!repo) {
-      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
       return;
     }
 
-    // Ownership check (in non-demo production mode)
-    if (repo.userId && repo.userId.toString() !== userId && !repo.isDemo && process.env.NODE_ENV === 'production') {
-      sendError(res, 'FORBIDDEN', 'You do not have permission to analyze this repository', 403);
-      return;
-    }
-
+    const { branch } = req.body || {};
     const result = await defaultAnalysisService.runAIAnalysis(id, userId, branch);
 
     sendSuccess(
@@ -426,7 +360,12 @@ export const triggerAIAnalysis = async (req: AuthenticatedRequest, res: Response
     );
   } catch (err: any) {
     logger.error(`AI analysis failed: ${err.message}`);
-    const statusCode = err.name === 'GeminiUnavailableError' ? 503 : 500;
+    const statusCode =
+      err.name === 'GeminiUnavailableError'
+        ? err.code === 'GEMINI_RATE_LIMITED'
+          ? 429
+          : 503
+        : err.status || 500;
     sendError(res, err.code || 'AI_ANALYSIS_FAILED', err.message, statusCode);
   }
 };
@@ -434,18 +373,23 @@ export const triggerAIAnalysis = async (req: AuthenticatedRequest, res: Response
 export const getAIAnalysis = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-
-    let analysis: any = null;
-    try {
-      analysis = await Analysis.findOne({ repositoryId: id }).sort({ createdAt: -1 });
-    } catch {
-      analysis = defaultAnalysisService.getMemoryStore().analyses.get(id);
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
-    if (!analysis) {
-      analysis = defaultAnalysisService.getMemoryStore().analyses.get(id);
+    const repo = await Repository.findById(id);
+    if (!repo) {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this repository', 403);
+      return;
     }
 
+    const analysis = await Analysis.findOne({ repositoryId: id, userId }).sort({ createdAt: -1 });
     if (!analysis) {
       sendError(res, 'ANALYSIS_NOT_FOUND', 'No analysis found for this repository', 404);
       return;
@@ -470,6 +414,10 @@ export const getAIAnalysis = async (req: AuthenticatedRequest, res: Response): P
       aiMetadata: analysis.aiMetadata,
     });
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_AI_ANALYSIS_FAILED', err.message, 500);
   }
 };
@@ -477,26 +425,31 @@ export const getAIAnalysis = async (req: AuthenticatedRequest, res: Response): P
 export const getRepositoryWeaknesses = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-
-    let analysis: any = null;
-    try {
-      analysis = await Analysis.findOne({ repositoryId: id }).sort({ createdAt: -1 });
-    } catch {
-      analysis = defaultAnalysisService.getMemoryStore().analyses.get(id);
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
-    if (!analysis) {
-      analysis = defaultAnalysisService.getMemoryStore().analyses.get(id);
+    const repo = await Repository.findById(id);
+    if (!repo) {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this repository', 403);
+      return;
     }
 
+    const analysis = await Analysis.findOne({ repositoryId: id, userId }).sort({ createdAt: -1 });
     if (!analysis) {
       sendError(res, 'ANALYSIS_NOT_FOUND', 'No analysis found for this repository', 404);
       return;
     }
 
     const weaknesses = analysis.weaknesses || [];
-    const confirmed = weaknesses.filter((w: any) => w.isConfirmed !== false);
-    const needsReview = weaknesses.filter((w: any) => w.isConfirmed === false);
+    const confirmed = weaknesses.filter((w: any) => w.isConfirmed === true);
+    const needsReview = weaknesses.filter((w: any) => w.isConfirmed !== true);
 
     sendSuccess(res, {
       repositoryId: id,
@@ -512,6 +465,10 @@ export const getRepositoryWeaknesses = async (req: AuthenticatedRequest, res: Re
       },
     });
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_WEAKNESSES_FAILED', err.message, 500);
   }
 };

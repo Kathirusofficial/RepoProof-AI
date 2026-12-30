@@ -1,25 +1,26 @@
 import { Response } from 'express';
 import { Skill } from '../models/Skill';
-import { defaultAnalysisService } from '../services/analysisService';
+import { Repository } from '../models/Repository';
 import { sendSuccess, sendError } from '../utils/response';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { logger } from '../utils/logger';
 
 export const listUserSkills = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({ userId }).populate('repositoryId', 'name fullName primaryLanguage');
-    } catch {
-      const memStore = defaultAnalysisService.getMemoryStore();
-      for (const skillList of memStore.skills.values()) {
-        skills.push(...skillList);
-      }
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
+
+    const skills = await Skill.find({ userId, isDemo: { $ne: true } }).populate(
+      'repositoryId',
+      'name fullName primaryLanguage'
+    );
 
     sendSuccess(res, skills, 'Verified skills fetched');
   } catch (err: any) {
+    logger.error(`Fetch skills failed: ${err.message}`);
     sendError(res, 'FETCH_SKILLS_FAILED', err.message, 500);
   }
 };
@@ -27,16 +28,29 @@ export const listUserSkills = async (req: AuthenticatedRequest, res: Response): 
 export const getSkillsByRepository = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const repoId = req.params.repoId as string;
-
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({ repositoryId: repoId });
-    } catch {
-      skills = defaultAnalysisService.getMemoryStore().skills.get(repoId) || [];
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
+    const repo = await Repository.findById(repoId);
+    if (!repo) {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
+    if (repo.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this repository', 403);
+      return;
+    }
+
+    const skills = await Skill.find({ repositoryId: repoId, userId });
     sendSuccess(res, skills, 'Repository skills fetched');
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'REPO_NOT_FOUND', 'Repository not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_REPO_SKILLS_FAILED', err.message, 500);
   }
 };
@@ -44,23 +58,24 @@ export const getSkillsByRepository = async (req: AuthenticatedRequest, res: Resp
 export const getSkillEvidence = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const id = req.params.id as string;
-
-    let skill: any = null;
-    try {
-      skill = await Skill.findById(id).populate('repositoryId', 'name fullName htmlUrl defaultBranch');
-    } catch {
-      const memStore = defaultAnalysisService.getMemoryStore();
-      for (const list of memStore.skills.values()) {
-        const found = list.find((s) => s._id === id);
-        if (found) {
-          skill = found;
-          break;
-        }
-      }
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
+
+    const skill = await Skill.findById(id).populate(
+      'repositoryId',
+      'name fullName htmlUrl defaultBranch'
+    );
 
     if (!skill) {
       sendError(res, 'SKILL_NOT_FOUND', 'Skill evidence record not found', 404);
+      return;
+    }
+
+    if (skill.userId.toString() !== userId) {
+      sendError(res, 'FORBIDDEN', 'You do not have permission to access this skill record', 403);
       return;
     }
 
@@ -69,27 +84,28 @@ export const getSkillEvidence = async (req: AuthenticatedRequest, res: Response)
       category: skill.category,
       confidenceScore: skill.confidenceScore,
       proficiencyLevel: skill.proficiencyLevel,
+      verificationStatus: skill.verificationStatus,
       evidenceList: skill.evidenceList,
       repository: skill.repositoryId,
     });
   } catch (err: any) {
+    if (err.name === 'CastError') {
+      sendError(res, 'SKILL_NOT_FOUND', 'Skill evidence record not found', 404);
+      return;
+    }
     sendError(res, 'FETCH_EVIDENCE_FAILED', err.message, 500);
   }
 };
 
 export const getSkillStats = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({ userId });
-    } catch {
-      const memStore = defaultAnalysisService.getMemoryStore();
-      for (const list of memStore.skills.values()) {
-        skills.push(...list);
-      }
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
+
+    const skills = await Skill.find({ userId, isDemo: { $ne: true } });
 
     const categories: Record<string, number> = {
       frontend: 0,
@@ -101,21 +117,31 @@ export const getSkillStats = async (req: AuthenticatedRequest, res: Response): P
     };
 
     let totalScore = 0;
+    let totalCitations = 0;
+    let verifiedCount = 0;
     skills.forEach((s) => {
       if (categories[s.category] !== undefined) {
         categories[s.category]++;
       }
       totalScore += s.confidenceScore || 0;
+      const evLen = s.evidenceList?.length || 0;
+      totalCitations += evLen;
+      if (s.verificationStatus !== 'detected_unverified' && evLen > 0) {
+        verifiedCount++;
+      }
     });
 
     const averageConfidence = skills.length > 0 ? Math.round((totalScore / skills.length) * 100) : 0;
 
     sendSuccess(res, {
-      totalVerifiedSkills: skills.length,
+      totalSkills: skills.length,
+      totalVerifiedSkills: verifiedCount,
+      totalCitations,
       averageConfidence,
       categories,
     });
   } catch (err: any) {
+    logger.error(`Fetch skill stats failed: ${err.message}`);
     sendError(res, 'FETCH_STATS_FAILED', err.message, 500);
   }
 };

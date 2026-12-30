@@ -64,24 +64,20 @@ export const SkillVerificationPage: React.FC = () => {
             <Award className="w-6 h-6 text-proof-emerald" />
             <h1 className="text-xl font-bold text-white">Verified Developer Skills Report</h1>
             <Badge variant="emerald" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-              100% Code-Backed
+              Evidence-Grounded
             </Badge>
-            {activeRepo?.isDemo ? (
-              <Badge variant="amber" size="sm">
-                Sample Dataset (Demo)
-              </Badge>
-            ) : (
-              <Badge variant="emerald" size="sm">
-                Live GitHub Verified
+            {activeRepo && (
+              <Badge variant="cyan" size="sm">
+                Live GitHub Repository
               </Badge>
             )}
           </div>
           <p className="text-xs text-slate-400">
             Repository Evidence:{' '}
             <span className="font-mono text-slate-200">
-              {activeRepo ? activeRepo.fullName : 'Active Repositories'}
+              {activeRepo ? activeRepo.fullName : 'No repository selected'}
             </span>{' '}
-            &bull; Strict verification rule enforced: zero hallucinations.
+            &bull; Code-verified skills are separated from manifest-detected dependencies.
           </p>
         </div>
 
@@ -106,12 +102,15 @@ export const SkillVerificationPage: React.FC = () => {
       </div>
 
       {/* AI Grounded Insights Callout */}
-      {activeAnalysis?.aiAnalysis && (
+      {activeAnalysis?.aiAnalysis?.status === 'completed' && (
         <div className="p-4 rounded-xl bg-proof-indigo/10 border border-proof-indigo/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <Sparkles className="w-4 h-4 text-proof-indigo shrink-0" />
             <span className="text-slate-200">
-              <strong className="text-white">Gemini 1.5 Deep Technical Analysis</strong> is attached to this repository with verified architectural strengths and weakness detections.
+              <strong className="text-white">
+                {activeAnalysis.aiAnalysis.modelUsed || 'Gemini AI'} Analysis
+              </strong>{' '}
+              is attached to this repository with code-grounded observations and validated weaknesses.
             </span>
           </div>
           <NavLink
@@ -244,18 +243,14 @@ export const SkillVerificationPage: React.FC = () => {
                 <div className="flex items-start justify-between border-b border-surface-border pb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="emerald" size="sm">
-                        Verified Skill Citation
+                      <Badge
+                        variant={selectedSkill.verificationStatus === 'detected_unverified' ? 'cyan' : 'emerald'}
+                        size="sm"
+                      >
+                        {selectedSkill.verificationStatus === 'detected_unverified'
+                          ? 'Manifest-Detected'
+                          : 'Code-Verified Evidence'}
                       </Badge>
-                      {selectedSkill.isDemo ? (
-                        <Badge variant="amber" size="sm">
-                          Demo Data
-                        </Badge>
-                      ) : (
-                        <Badge variant="emerald" size="sm">
-                          Live Code Proof
-                        </Badge>
-                      )}
                     </div>
                     <h3 className="text-lg font-bold text-white">
                       {selectedSkill.skillName}
@@ -310,9 +305,9 @@ export const SkillVerificationPage: React.FC = () => {
                 <div className="pt-4 border-t border-surface-border flex items-center justify-between text-xs font-mono text-slate-500">
                   <div className="flex items-center gap-1.5 text-proof-emerald">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Cryptographically verified against git repository</span>
+                    <span>Extracted directly from imported GitHub source files</span>
                   </div>
-                  <span>Immutable Report</span>
+                  <span>Persisted in MongoDB</span>
                 </div>
               </Card>
             ) : (

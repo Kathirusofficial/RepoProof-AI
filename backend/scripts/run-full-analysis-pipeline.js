@@ -1,25 +1,19 @@
 const http = require('http');
-const path = require('path');
-const jwt = require('jsonwebtoken');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-const JWT_SECRET = process.env.JWT_SECRET || 'repoproof-super-secure-production-jwt-secret-key-32chars';
-const token = jwt.sign({ userId: 'demo-user-id-001' }, JWT_SECRET);
+let authToken = '';
 
 function request(method, pathUrl, body = null) {
   return new Promise((resolve, reject) => {
     const fullPath = '/api/v1' + pathUrl;
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const req = http.request(
       {
         hostname: 'localhost',
         port: 5000,
         path: fullPath,
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'x-demo-user': 'true',
-        },
+        headers,
       },
       (res) => {
         let data = '';
@@ -42,6 +36,18 @@ function request(method, pathUrl, body = null) {
 }
 
 async function run() {
+  console.log('0. Registering ephemeral real test user...');
+  const regRes = await request('POST', '/auth/register', {
+    name: 'Pipeline Test User',
+    email: `pipeline.${Date.now()}@repoproof.test`,
+    password: 'StrongTestPassword123!',
+  });
+  authToken = regRes.data?.data?.token || '';
+  if (!authToken) {
+    console.error('Authentication failed:', regRes.data);
+    process.exit(1);
+  }
+
   console.log('1. Importing expressjs/express from GitHub...');
   const importRes = await request('POST', '/repositories/import', {
     repoUrlOrName: 'expressjs/express',

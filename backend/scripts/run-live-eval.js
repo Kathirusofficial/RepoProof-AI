@@ -1,11 +1,20 @@
 const http = require('http');
-const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = 'repoproof-super-secure-production-jwt-secret-key-32chars';
-const token = jwt.sign({ userId: 'demo-user-id-001' }, JWT_SECRET);
+/**
+ * Manual live interview evaluation helper.
+ * Requires explicit env vars (never uses hardcoded demo tokens or secrets):
+ *   TEST_TOKEN, TEST_SESSION_ID, TEST_QUESTION_ID
+ */
+const token = process.env.TEST_TOKEN;
+const sessionId = process.env.TEST_SESSION_ID;
+const questionId = process.env.TEST_QUESTION_ID;
 
-const sessionId = 'session_1795930563875';
-const questionId = 'q_1795930563871_0';
+if (!token || !sessionId || !questionId) {
+  console.error(
+    'Missing required env vars. Provide TEST_TOKEN, TEST_SESSION_ID, and TEST_QUESTION_ID to run live evaluation.'
+  );
+  process.exit(1);
+}
 
 const payload = JSON.stringify({
   questionId,
@@ -17,13 +26,12 @@ const req = http.request(
   {
     hostname: 'localhost',
     port: 5000,
-    path: `/api/v1/interviews/${sessionId}/answer`,
+    path: `/api/v1/interviews/${encodeURIComponent(sessionId)}/answer`,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(payload),
       Authorization: `Bearer ${token}`,
-      'x-demo-user': 'true',
     },
   },
   (res) => {

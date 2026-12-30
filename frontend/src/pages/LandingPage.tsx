@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   ShieldCheck,
   Code2,
@@ -9,25 +9,14 @@ import {
   ArrowRight,
   Github,
   CheckCircle2,
-  ExternalLink,
   Layers,
   Sparkles,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
-import { CodeSnippet } from '../components/ui/CodeSnippet';
-import { useAuth } from '../context/AuthContext';
 
 export const LandingPage: React.FC = () => {
-  const { loginAsDemo } = useAuth();
-  const navigate = useNavigate();
-
-  const handleDemoLaunch = () => {
-    loginAsDemo();
-    navigate('/dashboard');
-  };
-
   return (
     <div className="min-h-screen bg-obsidian-950 text-slate-100 flex flex-col selection:bg-proof-emerald/20 selection:text-proof-emerald">
       {/* Navigation Header */}
@@ -43,9 +32,6 @@ export const LandingPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={handleDemoLaunch}>
-            Try Instant Demo
-          </Button>
           <NavLink to="/login">
             <Button variant="secondary" size="sm">
               Sign In
@@ -63,7 +49,7 @@ export const LandingPage: React.FC = () => {
       <section className="relative px-6 pt-20 pb-16 max-w-6xl mx-auto text-center space-y-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-xs font-mono text-slate-300 shadow-subtle">
           <Sparkles className="w-3.5 h-3.5 text-proof-cyan" />
-          <span>Powered by Google Gemini 1.5 & GitHub REST Intelligence</span>
+          <span>Powered by Google Gemini AI & Live GitHub REST API</span>
           <span className="w-1.5 h-1.5 rounded-full bg-proof-emerald" />
         </div>
 
@@ -77,17 +63,19 @@ export const LandingPage: React.FC = () => {
 
         <p className="text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
           RepoProof AI inspects actual GitHub repositories, cross-examining implementation logic,
-          software architecture, and test coverage to generate tamper-proof verification reports with exact line citations.
+          software architecture, and test patterns to produce evidence-backed verification reports with exact line citations.
         </p>
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-          <Button size="lg" onClick={handleDemoLaunch} icon={<ArrowRight className="w-5 h-5" />}>
-            Explore Developer Dashboard
-          </Button>
-          <NavLink to="/repositories">
+          <NavLink to="/login?tab=register">
+            <Button size="lg" icon={<ArrowRight className="w-5 h-5" />}>
+              Create Account & Analyze a Repo
+            </Button>
+          </NavLink>
+          <NavLink to="/login">
             <Button size="lg" variant="secondary" icon={<Github className="w-5 h-5" />}>
-              Inspect Public Repositories
+              Sign In to Dashboard
             </Button>
           </NavLink>
         </div>
@@ -96,11 +84,11 @@ export const LandingPage: React.FC = () => {
         <div className="pt-6 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-400 font-mono">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
-            <span>Zero Hallucinations</span>
+            <span>Zero Fabricated Evidence</span>
           </div>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
-            <span>Line-by-Line Evidence</span>
+            <span>Line-by-Line Citations</span>
           </div>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
@@ -112,74 +100,41 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Interactive Live Verification Proof Preview */}
+        {/* How Verification Works Flow */}
         <div className="pt-10 text-left max-w-4xl mx-auto">
           <div className="rounded-xl border border-surface-border bg-surface-card shadow-card overflow-hidden">
             <div className="px-5 py-3.5 bg-surface-base border-b border-surface-border flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-500/80" />
-                <span className="w-3 h-3 rounded-full bg-amber-500/80" />
-                <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                <span className="ml-2 text-xs font-mono text-slate-400">
-                  alexrivera-dev / event-broker-cluster &bull; verified-evidence.json
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="amber" size="sm">
-                  Sample Preview
-                </Badge>
-                <Badge variant="emerald" size="sm">
-                  96% Confidence Proof
-                </Badge>
-              </div>
+              <span className="text-xs font-mono text-slate-300 font-semibold">
+                Verification Pipeline Architecture
+              </span>
+              <Badge variant="emerald" size="sm">
+                End-to-End Live Data
+              </Badge>
             </div>
-
-            <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 bg-obsidian-950/60">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-slate-200">Verified Technical Competence</h4>
-                  <Badge variant="cyan" size="sm">Distributed Systems</Badge>
-                </div>
-                <div className="p-3.5 rounded-lg bg-surface-card border border-surface-border">
-                  <span className="text-xs font-bold text-slate-100 block mb-1">
-                    Redis Partitioned Stream Consumers
-                  </span>
-                  <p className="text-xs text-slate-400 leading-relaxed">
-                    Verified atomic consumer groups, stream partition offsets, and message acknowledgment loop in production backend adapter.
-                  </p>
-                </div>
-
-                <div className="p-3 rounded-lg bg-surface-card/60 border border-surface-border/60 text-xs font-mono space-y-1.5 text-slate-400">
-                  <div className="flex justify-between">
-                    <span>Evidence File:</span>
-                    <span className="text-slate-200">src/adapters/redis/streamManager.ts</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Line Span:</span>
-                    <span className="text-slate-200">Lines 24 – 48</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Architecture Pattern:</span>
-                    <span className="text-proof-emerald">Hexagonal Ports & Adapters</span>
-                  </div>
-                </div>
+            <div className="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 bg-obsidian-950/60 text-xs font-mono">
+              <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">
+                <span className="text-proof-cyan font-bold">01. Import</span>
+                <p className="text-slate-400 font-sans leading-relaxed">
+                  Paste any public <code className="text-slate-200">github.com/owner/repo</code> URL. Metadata and language breakdowns are fetched via GitHub REST API.
+                </p>
               </div>
-
-              <div>
-                <span className="text-xs font-mono text-slate-400 block mb-2">VERIFIED SOURCE CODE CITATION:</span>
-                <CodeSnippet
-                  filePath="src/adapters/redis/streamManager.ts"
-                  lineStart={24}
-                  lineEnd={32}
-                  code={`async function createPartitionConsumer(streamKey: string, group: string) {
-  await redis.xgroup('CREATE', streamKey, group, '$', 'MKSTREAM');
-  return redis.xreadgroup(
-    'GROUP', group, consumerId, 
-    'BLOCK', 2000, 
-    'STREAMS', streamKey, '>'
-  );
-}`}
-                />
+              <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">
+                <span className="text-proof-emerald font-bold">02. Static Scan</span>
+                <p className="text-slate-400 font-sans leading-relaxed">
+                  Source files and manifests are scanned read-only to separate Code-Verified skills from Manifest-Detected dependencies.
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">
+                <span className="text-proof-indigo font-bold">03. Gemini AI</span>
+                <p className="text-slate-400 font-sans leading-relaxed">
+                  When configured, Gemini analyzes real code excerpts for architecture, validated weaknesses, and grounded interview questions.
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">
+                <span className="text-proof-amber font-bold">04. Proof Report</span>
+                <p className="text-slate-400 font-sans leading-relaxed">
+                  Generate persisted multi-page PDF reports and optionally share them via revocable 48-character cryptographic tokens.
+                </p>
               </div>
             </div>
           </div>
@@ -194,7 +149,7 @@ export const LandingPage: React.FC = () => {
               Engineering Pillars of RepoProof AI
             </h2>
             <p className="text-slate-400 max-w-xl mx-auto text-sm">
-              Engineered from the ground up for engineering managers, recruiters, and developers who value authenticity over buzzwords.
+              Engineered for engineering managers, recruiters, and developers who value verifiable evidence over buzzwords.
             </p>
           </div>
 
@@ -205,7 +160,7 @@ export const LandingPage: React.FC = () => {
               </div>
               <h3 className="text-lg font-semibold text-slate-100">Repository Intelligence</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Statically inspects directory trees, file patterns, dependencies, and architecture paradigms across any public GitHub repository.
+                Statically inspects directory trees, file patterns, dependencies, and architecture paradigms across real public GitHub repositories.
               </p>
             </Card>
 
@@ -215,7 +170,7 @@ export const LandingPage: React.FC = () => {
               </div>
               <h3 className="text-lg font-semibold text-slate-100">Evidence-Backed Verification</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Skills are strictly anchored to source files and line spans. If the proof doesn't exist in the code, it is never credited.
+                Skills are strictly anchored to source files and line spans. Documentation and manifests are never credited as code-verified skills.
               </p>
             </Card>
 
@@ -223,9 +178,9 @@ export const LandingPage: React.FC = () => {
               <div className="w-10 h-10 rounded-lg bg-proof-amber/10 border border-proof-amber/30 flex items-center justify-center text-proof-amber">
                 <AlertTriangle className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-100">Weakness & Gap Analysis</h3>
+              <h3 className="text-lg font-semibold text-slate-100">Weakness & Gap Validation</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Highlights architectural debt, unhandled asynchronous exceptions, missing unit tests, and lack of API documentation.
+                Distinguishes confirmed findings backed by exact code paths from inferred risks that require manual engineering review.
               </p>
             </Card>
 
@@ -235,7 +190,7 @@ export const LandingPage: React.FC = () => {
               </div>
               <h3 className="text-lg font-semibold text-slate-100">Repo-Grounded Interviews</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Generates junior, intermediate, and staff-level interview questions derived directly from the candidate's real commit logic.
+                Generates beginner, intermediate, and advanced interview questions derived directly from fetched source files and evaluates answers by rubric.
               </p>
             </Card>
 
@@ -245,7 +200,7 @@ export const LandingPage: React.FC = () => {
               </div>
               <h3 className="text-lg font-semibold text-slate-100">Architectural Detection</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Detects Clean Architecture, Hexagonal patterns, microservices, and modular monoliths automatically from package boundaries.
+                Detects routing, middleware, database, testing, and authentication patterns directly from repository source files and manifests.
               </p>
             </Card>
 
@@ -253,9 +208,9 @@ export const LandingPage: React.FC = () => {
               <div className="w-10 h-10 rounded-lg bg-emerald-950/60 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-100">Public Shareable Reports</h3>
+              <h3 className="text-lg font-semibold text-slate-100">Shareable Proof Reports</h3>
               <p className="text-sm text-slate-400 leading-relaxed">
-                Share verified cryptographic slugs with recruiters or hiring teams demonstrating authenticated proof of work.
+                Export multi-page PDF verification reports and toggle public read-only links backed by revocable cryptographic tokens.
               </p>
             </Card>
           </div>
@@ -267,12 +222,15 @@ export const LandingPage: React.FC = () => {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-slate-500">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-proof-emerald" />
-            <span>RepoProof AI &copy; 2026. Production-Quality Engineering Platform.</span>
+            <span>RepoProof AI &copy; 2026. Production Engineering Verification Platform.</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="hover:text-slate-300 transition-colors cursor-pointer">Security Protocol</span>
-            <span className="hover:text-slate-300 transition-colors cursor-pointer">API Specification</span>
-            <span className="hover:text-slate-300 transition-colors cursor-pointer">Architecture Doc</span>
+            <NavLink to="/login" className="hover:text-slate-300 transition-colors">
+              Sign In
+            </NavLink>
+            <NavLink to="/login?tab=register" className="hover:text-slate-300 transition-colors">
+              Create Account
+            </NavLink>
           </div>
         </div>
       </footer>

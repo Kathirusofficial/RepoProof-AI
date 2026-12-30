@@ -144,13 +144,9 @@ export const TechnicalInterviewPage: React.FC = () => {
             <Terminal className="w-6 h-6 text-proof-indigo" />
             <h1 className="text-xl font-bold text-white">Code-Grounded Technical Interview</h1>
             <Badge variant="cyan" size="sm" icon={<Cpu className="w-3 h-3" />}>
-              Gemini 1.5 Flash Grounded
+              Code-Grounded Gemini AI
             </Badge>
-            {activeRepo?.isDemo ? (
-              <Badge variant="amber" size="sm">
-                Sample Repository (Demo)
-              </Badge>
-            ) : (
+            {activeRepo && (
               <Badge variant="emerald" size="sm">
                 Live Repository Context
               </Badge>
@@ -363,7 +359,7 @@ export const TechnicalInterviewPage: React.FC = () => {
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-slate-500 font-mono">
-                        Evaluated by Gemini 1.5 against production engineering rubrics
+                        Evaluated by Gemini AI against repository-grounded rubrics
                       </span>
                       <Button
                         size="md"

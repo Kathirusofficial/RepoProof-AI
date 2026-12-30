@@ -5,23 +5,17 @@ import { Skill } from '../models/Skill';
 import { Repository } from '../models/Repository';
 import { User } from '../models/User';
 import { InterviewSession } from '../models/InterviewSession';
-import { defaultAnalysisService } from './analysisService';
-import { logger } from '../utils/logger';
 import {
   IReport,
   IReportDeveloperProfile,
   IReportRepositoryDetails,
-  IReportVerificationCategories,
   IReportAssessment,
 } from '../types';
 
-// In-memory fallback map for reports when MongoDB is offline
-const memoryReports = new Map<string, any>();
-const memoryReportsByToken = new Map<string, any>();
-
 export class ReportService {
   /**
-   * Generates a new comprehensive, evidence-grounded Developer Proof Report.
+   * Generates a new comprehensive, evidence-grounded Developer Proof Report
+   * backed exclusively by persisted MongoDB records.
    */
   public async generateReport(params: {
     userId: string;
@@ -32,94 +26,74 @@ export class ReportService {
     let repositoryId = params.repositoryId;
     let analysisId = params.analysisId;
 
-    const memoryStore = defaultAnalysisService.getMemoryStore();
-
-    // 1. Resolve Analysis & Repository
+    // 1. Resolve Analysis & verify ownership
     let analysis: any = null;
     if (analysisId) {
-      try {
-        analysis = await Analysis.findById(analysisId);
-      } catch {
-        analysis = memoryStore.analyses.get(analysisId);
-      }
-      if (!analysis) {
-        analysis = memoryStore.analyses.get(analysisId);
-      }
+      analysis = await Analysis.findById(analysisId);
     } else if (repositoryId) {
-      try {
-        analysis = await Analysis.findOne({ repositoryId }).sort({ createdAt: -1 });
-      } catch {
-        analysis = memoryStore.analyses.get(repositoryId);
-      }
-      if (!analysis) {
-        analysis = memoryStore.analyses.get(repositoryId);
-      }
+      analysis = await Analysis.findOne({ repositoryId, userId }).sort({ createdAt: -1 });
     }
 
     if (!analysis) {
-      throw new Error('Analysis record not found. Please run repository analysis first.');
+      const err: any = new Error('Analysis record not found. Please run repository analysis first.');
+      err.status = 404;
+      throw err;
     }
 
-    analysisId = analysis._id ? analysis._id.toString() : analysisId || `analysis_${Date.now()}`;
-    repositoryId = analysis.repositoryId ? analysis.repositoryId.toString() : repositoryId;
-
-    // 2. Fetch Repository
-    let repo: any = null;
-    try {
-      repo = await Repository.findById(repositoryId);
-    } catch {
-      repo = memoryStore.repositories.get(repositoryId!);
+    if (analysis.userId.toString() !== userId) {
+      const err: any = new Error('UNAUTHORIZED_REPORT_ACCESS');
+      err.status = 403;
+      throw err;
     }
+
+    analysisId = analysis._id.toString();
+    repositoryId = analysis.repositoryId.toString();
+
+    // 2. Fetch Repository & verify ownership
+    const repo = await Repository.findById(repositoryId);
     if (!repo) {
-      repo = memoryStore.repositories.get(repositoryId!);
+      const err: any = new Error('Parent repository not found.');
+      err.status = 404;
+      throw err;
+    }
+    if (repo.userId.toString() !== userId) {
+      const err: any = new Error('UNAUTHORIZED_REPORT_ACCESS');
+      err.status = 403;
+      throw err;
     }
 
-    const repoName = repo?.name || 'Repository';
-    const repoFullName = repo?.fullName || `developer/${repoName}`;
-    const defaultBranch = repo?.defaultBranch || 'master';
+    const repoName = repo.name;
+    const repoFullName = repo.fullName;
+    const defaultBranch = repo.defaultBranch || 'main';
 
-    // 3. Fetch User / Developer Profile
-    let user: any = null;
-    try {
-      user = await User.findById(userId);
-    } catch {
-      user = null;
+    // 3. Fetch real User / Developer Profile
+    const user = await User.findById(userId);
+    if (!user) {
+      const err: any = new Error('Authenticated user profile not found.');
+      err.status = 404;
+      throw err;
     }
 
     const developerProfile: IReportDeveloperProfile = {
-      name: user?.name || 'Verified Developer',
-      githubUsername: user?.githubUsername || repoFullName.split('/')[0] || 'developer',
-      avatarUrl: user?.avatarUrl || `https://github.com/${repoFullName.split('/')[0]}.png`,
-      bio: user?.bio || 'Full-Stack Software Engineer & Open-Source Contributor',
+      name: user.name,
+      githubUsername: user.githubUsername || repo.owner,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
     };
 
-    // 4. Fetch Skills with Code Evidence
-    let skills: any[] = [];
-    try {
-      skills = await Skill.find({
-        $or: [{ repositoryId }, { analysisId }],
-      });
-    } catch {
-      skills = memoryStore.skills.get(repositoryId!) || memoryStore.skills.get(analysisId!) || [];
-    }
-    if (!skills || skills.length === 0) {
-      skills = memoryStore.skills.get(repositoryId!) || memoryStore.skills.get(analysisId!) || [];
-    }
+    // 4. Fetch persisted Skills with Code Evidence
+    const skills = await Skill.find({
+      userId,
+      $or: [{ repositoryId }, { analysisId }],
+    });
 
-    // 5. Fetch Interview Sessions if available
-    let interviewSessions: any[] = [];
-    try {
-      interviewSessions = await InterviewSession.find({
-        $or: [{ repositoryId }, { analysisId }],
-      });
-    } catch {
-      const sess = memoryStore.interviewSessions.get(repositoryId!);
-      if (sess) interviewSessions = [sess];
-    }
+    // 5. Fetch persisted Interview Sessions
+    const interviewSessions = await InterviewSession.find({
+      userId,
+      $or: [{ repositoryId }, { analysisId }],
+    }).sort({ createdAt: -1 });
 
     // 6. Construct Verification Categories (Strictly Segregated)
-    // Rule: Code-Verified MUST ONLY contain skills backed by actual source code files.
-    // Documentation (.md, .txt, .rst) and manifests (package.json, pom.xml) are strictly excluded from Code-Verified.
     const isDocumentationOrManifest = (filePath: string) => {
       const lower = (filePath || '').toLowerCase();
       const isDoc =
@@ -142,13 +116,12 @@ export class ReportService {
         manifestFromSkills.push({
           name: s.skillName,
           version: 'detected',
-          sourceFile: s.evidenceList?.[0]?.filePath || 'package.json',
+          sourceFile: s.evidenceList?.[0]?.filePath || 'manifest',
           category: s.category || 'manifest-dependency',
         });
         continue;
       }
 
-      // Filter evidence items to only genuine source code files
       const validCodeEvidence = (s.evidenceList || []).filter(
         (e: any) => !isDocumentationOrManifest(e.filePath)
       );
@@ -157,8 +130,8 @@ export class ReportService {
         codeVerified.push({
           skillName: s.skillName,
           category: s.category || 'engineering',
-          confidenceScore: s.confidenceScore || 0.85,
-          proficiencyLevel: s.proficiencyLevel || 'intermediate',
+          confidenceScore: s.confidenceScore,
+          proficiencyLevel: s.proficiencyLevel,
           evidenceList: validCodeEvidence.map((e: any) => ({
             filePath: e.filePath,
             lineStart: e.lineStart,
@@ -169,15 +142,14 @@ export class ReportService {
           })),
         });
       } else {
-        // If evidence was only in manifests or docs, never credit as Code-Verified
         const isDocOnly = (s.evidenceList || []).every((e: any) =>
           /\.(md|markdown|txt|rst)$/i.test(e.filePath || '')
         );
-        if (!isDocOnly) {
+        if (!isDocOnly && s.evidenceList?.length) {
           manifestFromSkills.push({
             name: s.skillName,
             version: 'detected',
-            sourceFile: s.evidenceList?.[0]?.filePath || 'manifest',
+            sourceFile: s.evidenceList[0].filePath,
             category: s.category || 'manifest-dependency',
           });
         }
@@ -193,7 +165,7 @@ export class ReportService {
         manifestDetected.push({
           name: f.name,
           version: f.version || 'detected',
-          sourceFile: 'package.json / build manifest',
+          sourceFile: 'manifest / config file',
           category: 'framework',
         });
       }
@@ -208,46 +180,49 @@ export class ReportService {
       }
     }
 
-    // AI-Inferred Insights
+    // AI-Inferred Insights (only populated when live Gemini analysis actually ran)
     const aiInferred: Array<{ title: string; description: string; category: string; source: string }> = [];
-    const modelUsed = analysis.aiAnalysis?.modelUsed || 'gemini-3.1-flash-lite';
+    const hasCompletedAI = analysis.aiAnalysis?.status === 'completed';
+    const modelUsed = hasCompletedAI ? analysis.aiAnalysis.modelUsed : undefined;
 
-    if (analysis.aiAnalysis?.projectPurpose) {
-      aiInferred.push({
-        title: 'Project Purpose & Domain Context',
-        description: analysis.aiAnalysis.projectPurpose,
-        category: 'architecture',
-        source: modelUsed,
-      });
-    }
-    if (analysis.aiAnalysis?.architectureOverview) {
-      aiInferred.push({
-        title: 'High-Level Architecture Design',
-        description: analysis.aiAnalysis.architectureOverview,
-        category: 'architecture',
-        source: modelUsed,
-      });
-    }
-    if (analysis.aiAnalysis?.technicalStrengths) {
-      for (const str of analysis.aiAnalysis.technicalStrengths) {
+    if (hasCompletedAI && modelUsed) {
+      if (analysis.aiAnalysis.projectPurpose) {
         aiInferred.push({
-          title: 'Demonstrated Engineering Strength',
-          description: str,
-          category: 'strengths',
+          title: 'Project Purpose & Domain Context',
+          description: analysis.aiAnalysis.projectPurpose,
+          category: 'architecture',
+          source: modelUsed,
+        });
+      }
+      if (analysis.aiAnalysis.architectureOverview) {
+        aiInferred.push({
+          title: 'High-Level Architecture Design',
+          description: analysis.aiAnalysis.architectureOverview,
+          category: 'architecture',
+          source: modelUsed,
+        });
+      }
+      if (analysis.aiAnalysis.technicalStrengths) {
+        for (const str of analysis.aiAnalysis.technicalStrengths) {
+          aiInferred.push({
+            title: 'AI-Observed Engineering Strength',
+            description: str,
+            category: 'strengths',
+            source: modelUsed,
+          });
+        }
+      }
+      if (analysis.aiAnalysis.apiDesignObservations) {
+        aiInferred.push({
+          title: 'API Design Patterns',
+          description: analysis.aiAnalysis.apiDesignObservations,
+          category: 'api',
           source: modelUsed,
         });
       }
     }
-    if (analysis.aiAnalysis?.apiDesignObservations) {
-      aiInferred.push({
-        title: 'API Design Patterns',
-        description: analysis.aiAnalysis.apiDesignObservations,
-        category: 'api',
-        source: modelUsed,
-      });
-    }
 
-    // Needs Manual Review (Weaknesses or unconfirmed findings)
+    // Weaknesses / Needs Manual Review
     const needsManualReview: any[] = [];
     if (analysis.weaknesses) {
       for (const w of analysis.weaknesses) {
@@ -260,13 +235,13 @@ export class ReportService {
           location: w.location,
           verbatimSnippet: w.verbatimSnippet,
           recommendation: w.recommendation,
-          confidence: w.confidence || 0.7,
+          confidence: w.confidence,
           status: w.isConfirmed ? 'confirmed-observation' : 'needs-manual-review',
         });
       }
     }
 
-    // 7. Compute Assessment & Methodology
+    // 7. Compute Transparent Assessment
     const domainsSet = new Set<string>();
     skills.forEach((s) => domainsSet.add(s.category));
     if (manifestDetected.length > 0) domainsSet.add('dependency-management');
@@ -277,16 +252,15 @@ export class ReportService {
     const totalLines = analysis.fileTreeSummary?.totalLines || 0;
     const routeCount = analysis.detectedAPIRoutes?.length || 0;
 
-    // Interview Performance
     let interviewPerf: any = undefined;
     if (interviewSessions.length > 0) {
-      const latestSession = interviewSessions[interviewSessions.length - 1];
+      const latestSession = interviewSessions[0];
       const questions = latestSession.questions || [];
-      const answeredQuestions = questions.filter((q: any) => q.score !== undefined);
+      const answeredQuestions = questions.filter((q: any) => typeof q.score === 'number');
       const avgScore =
         answeredQuestions.length > 0
           ? Math.round(
-              answeredQuestions.reduce((acc: number, q: any) => acc + (q.score || 0), 0) /
+              answeredQuestions.reduce((acc: number, q: any) => acc + q.score, 0) /
                 answeredQuestions.length
             )
           : latestSession.overallScore || 0;
@@ -295,7 +269,7 @@ export class ReportService {
         sessionsCount: interviewSessions.length,
         totalQuestions: questions.length,
         averageScore: avgScore,
-        summary: `Candidate completed rubric-graded technical questions grounded in ${repoName} source code with an average score of ${avgScore}/100.`,
+        summary: `Completed ${answeredQuestions.length}/${questions.length} rubric-graded technical questions grounded in ${repoName} source code with an average score of ${avgScore}/100.`,
         topicsCovered: Array.from(new Set(questions.map((q: any) => q.category))),
         questions: questions.map((q: any) => ({
           question: q.question,
@@ -311,66 +285,70 @@ export class ReportService {
     const assessment: IReportAssessment = {
       technicalBreadth: {
         score: Math.min(100, domainsSet.size * 18),
-        description: `Demonstrated technical capability across ${domainsSet.size} distinct software engineering domains.`,
+        description: `Detected technical signals across ${domainsSet.size} distinct software engineering domains.`,
         domains: Array.from(domainsSet),
       },
       complexityIndicators: {
-        score: Math.min(100, Math.round(totalFiles * 0.4 + routeCount * 2 + 50)),
+        score: Math.min(100, Math.round(totalFiles * 0.4 + routeCount * 2)),
         totalFiles,
         totalLines,
         routeCount,
-        architectureTiers: routeCount > 0 ? 'Hierarchical Multi-Tier (Routes/Controllers/Modules)' : 'Standard Library / Modular',
-        explanation: `Evaluated ${totalFiles} repository files containing ${totalLines.toLocaleString()} lines of source code and ${routeCount} structured API routes.`,
+        architectureTiers:
+          routeCount > 0 ? 'Multi-Tier (Routes / Handlers / Modules)' : 'Library / Modular',
+        explanation: `Evaluated ${totalFiles} repository files (${totalLines.toLocaleString()} sampled lines) and ${routeCount} detected API routes.`,
       },
       architectureUnderstanding: {
-        pattern: analysis.detectedArchitecture?.pattern || 'Modular Component Architecture',
-        description: analysis.detectedArchitecture?.description || 'Separation of concerns across modules and services.',
-        observations: analysis.aiAnalysis?.architectureOverview || 'Architecture is structured cleanly around decoupled handlers and routing modules.',
+        pattern: analysis.detectedArchitecture?.pattern || 'Not Determined',
+        description: analysis.detectedArchitecture?.description || 'Run static analysis to detect architecture patterns.',
+        observations:
+          (hasCompletedAI && analysis.aiAnalysis?.architectureOverview) ||
+          'Gemini AI architecture analysis has not been executed for this report yet.',
       },
       testingEvidence: {
         hasTests: (analysis.detectedTestingFrameworks?.length || 0) > 0,
         frameworks: (analysis.detectedTestingFrameworks || []).map((t: any) => t.name),
         testFileCount: (analysis.detectedConfigFiles || []).filter((c: any) => c.category === 'testing').length,
-        observation: (analysis.detectedTestingFrameworks?.length || 0) > 0
-          ? `Automated testing frameworks detected (${(analysis.detectedTestingFrameworks || []).map((t: any) => t.name).join(', ')}).`
-          : 'No dedicated testing framework detected in analyzed manifests.',
+        observation:
+          (analysis.detectedTestingFrameworks?.length || 0) > 0
+            ? `Automated testing frameworks detected (${(analysis.detectedTestingFrameworks || []).map((t: any) => t.name).join(', ')}).`
+            : 'No dedicated testing framework detected in scanned files.',
       },
       securityObservations: {
         observation: analysis.detectedAuthPatterns?.length
           ? `Authentication patterns identified: ${analysis.detectedAuthPatterns.map((a: any) => a.pattern).join(', ')}.`
-          : 'No custom authentication patterns detected in primary routes.',
+          : 'No authentication patterns detected in scanned files.',
         authPatternFound: Boolean(analysis.detectedAuthPatterns?.length),
         inputValidationObservation: needsManualReview.length
-          ? 'Validation and defense-in-depth observations documented in review recommendations.'
-          : 'Standard request handling observed.',
+          ? `${needsManualReview.length} finding(s) documented in review recommendations.`
+          : 'No security/validation issues reported in scanned subset.',
       },
       interviewPerformance: interviewPerf,
       methodologyNote:
-        'RepoProof AI transparently details source code evidence, static file analysis, and rubric-graded evaluation criteria. It does NOT compute an overall employability score or promise placement guarantees.',
+        'RepoProof AI transparently separates Code-Verified source evidence, Manifest-Detected dependencies, AI-Inferred observations, and Needs-Manual-Review items. It does NOT invent employability scores or claim authorship.',
     };
 
-    // 8. Generate Tokens and Slugs
     const reportSlug = `${repoName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
+    // Generate initial non-public placeholder token only when enabling share; for unique index store a CSPRNG token while keeping isPublic: false
     const shareableToken = crypto.randomBytes(24).toString('hex');
     const reportId = `rpt_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
     const repositoryDetails: IReportRepositoryDetails = {
       name: repoName,
       fullName: repoFullName,
-      owner: repo?.owner || repoFullName.split('/')[0],
-      htmlUrl: repo?.htmlUrl || `https://github.com/${repoFullName}`,
-      description: repo?.description || 'Repository verified by RepoProof AI',
-      primaryLanguage: repo?.primaryLanguage || 'JavaScript',
-      starsCount: repo?.starsCount || 0,
-      forksCount: repo?.forksCount || 0,
+      owner: repo.owner,
+      htmlUrl: repo.htmlUrl,
+      description: repo.description || '',
+      primaryLanguage: repo.primaryLanguage || 'Unknown',
+      starsCount: repo.starsCount || 0,
+      forksCount: repo.forksCount || 0,
       defaultBranch,
-      languages: repo?.languages || [{ name: repo?.primaryLanguage || 'JavaScript', percentage: 100 }],
+      languages: repo.languages || [],
       analyzedCommitSha: analysis.commitSha,
       lastAnalyzedAt: analysis.completedAt || new Date(),
     };
 
-    const primaryStack = (repo?.languages || []).map((l: any) => l.name).slice(0, 5);
-    if (primaryStack.length === 0 && repo?.primaryLanguage) primaryStack.push(repo.primaryLanguage);
+    const primaryStack = (repo.languages || []).map((l: any) => l.name).slice(0, 5);
+    if (primaryStack.length === 0 && repo.primaryLanguage) primaryStack.push(repo.primaryLanguage);
 
     const reportPayload: any = {
       _id: reportId,
@@ -385,7 +363,7 @@ export class ReportService {
       repositoryDetails,
       summary: {
         headline: `Developer Proof Report: ${repoFullName}`,
-        executiveSummary: `Evidence-based evaluation for ${developerProfile.name} based on static analysis and Gemini AI verification of ${repoFullName}. Grounded in ${codeVerified.length} code-verified skills, ${manifestDetected.length} manifest technologies, and transparent architectural observations.`,
+        executiveSummary: `Evidence-based assessment for ${repoFullName}. Grounded in ${codeVerified.length} code-verified skills, ${manifestDetected.length} manifest-detected technologies${hasCompletedAI ? `, and live Gemini AI observations (${modelUsed})` : ' (Gemini AI analysis not yet run)'}.`,
         topStrengths: codeVerified.slice(0, 4).map((c) => c.skillName),
         primaryStack,
       },
@@ -396,33 +374,22 @@ export class ReportService {
         needsManualReview,
       },
       assessment,
-      geminiAnalysisSummary: {
-        projectPurpose: analysis.aiAnalysis?.projectPurpose,
-        architectureOverview: analysis.aiAnalysis?.architectureOverview,
-        technicalStrengths: analysis.aiAnalysis?.technicalStrengths || [],
-        areasForImprovement: analysis.aiAnalysis?.areasForImprovement || [],
-        modelUsed,
-      },
+      geminiAnalysisSummary: hasCompletedAI
+        ? {
+            projectPurpose: analysis.aiAnalysis.projectPurpose,
+            architectureOverview: analysis.aiAnalysis.architectureOverview,
+            technicalStrengths: analysis.aiAnalysis.technicalStrengths || [],
+            areasForImprovement: analysis.aiAnalysis.areasForImprovement || [],
+            modelUsed,
+          }
+        : undefined,
       apiRoutes: analysis.detectedAPIRoutes || [],
       isOutdated: false,
       generatedAt: new Date(),
     };
 
-    let savedReport: any = null;
-    try {
-      savedReport = await Report.create(reportPayload);
-    } catch (err: any) {
-      logger.warn(`Could not save report to MongoDB (${err.message}). Storing in memory fallback.`);
-      savedReport = reportPayload;
-    }
-
-    // Persist to memory store
-    memoryReports.set(reportId, savedReport);
-    memoryReports.set(reportSlug, savedReport);
-    // Note: Do NOT add to memoryReportsByToken until sharing is explicitly enabled
-
-    // If report is private, strictly omit shareableToken from client return payload
-    const returnReport: any = savedReport.toObject ? savedReport.toObject() : { ...savedReport };
+    const savedReport = await Report.create(reportPayload);
+    const returnReport: any = savedReport.toObject();
     if (!returnReport.isPublic) {
       delete returnReport.shareableToken;
     }
@@ -431,32 +398,19 @@ export class ReportService {
   }
 
   /**
-   * Retrieves a report by ID or Slug.
-   * If report is private, shareableToken is strictly omitted from the payload.
+   * Retrieves a report by ID or Slug. Enforces strict ownership for private reports.
    */
-  public async getReportById(idOrSlug: string, userId?: string): Promise<IReport | null> {
-    let report: any = null;
-    try {
-      report = await Report.findOne({
-        $or: [{ _id: idOrSlug }, { reportSlug: idOrSlug }, { shareableToken: idOrSlug }],
-      });
-    } catch {
-      report = null;
-    }
-
-    if (!report) {
-      report = memoryReports.get(idOrSlug) || memoryReportsByToken.get(idOrSlug);
-    }
+  public async getReportById(idOrSlug: string, userId: string): Promise<IReport | null> {
+    const report =
+      (await Report.findById(idOrSlug)) || (await Report.findOne({ reportSlug: idOrSlug }));
 
     if (!report) return null;
 
-    // Strict ownership check for private reports
-    if (!report.isPublic && userId && report.userId?.toString() !== userId && userId !== 'demo-user-id-001') {
+    if (report.userId.toString() !== userId) {
       return null;
     }
 
-    // Convert to plain object to safely omit sensitive tokens when private
-    const reportObj: any = report.toObject ? report.toObject() : { ...report };
+    const reportObj: any = report.toObject();
     if (!reportObj.isPublic) {
       delete reportObj.shareableToken;
     }
@@ -465,34 +419,16 @@ export class ReportService {
   }
 
   /**
-   * Retrieves a public verification report by its secure share token.
-   * Strictly filters out private/sensitive information.
-   * Resists token enumeration and malformed input.
+   * Retrieves a public verification report by its active 48-char hex share token.
    */
   public async getPublicReportByToken(token: string): Promise<IReport | null> {
-    // Input format validation: must be a strict 48-char hex string
     if (!token || typeof token !== 'string' || !/^[a-f0-9]{48}$/i.test(token)) {
       return null;
     }
 
-    let report: any = null;
-    try {
-      report = await Report.findOne({ shareableToken: token });
-    } catch {
-      report = null;
-    }
-
-    if (!report) {
-      report = memoryReportsByToken.get(token);
-    }
-
+    const report = await Report.findOne({ shareableToken: token, isPublic: true });
     if (!report) return null;
 
-    if (!report.isPublic) {
-      return null; // Public access strictly forbidden if report is private
-    }
-
-    // Sanitize: never return user internal email, auth tokens, internal IDs, or sensitive paths
     const sanitized: any = {
       _id: report._id,
       reportSlug: report.reportSlug,
@@ -529,30 +465,16 @@ export class ReportService {
   }
 
   /**
-   * Lists all reports owned by a user, optionally filtered by repository.
-   * Omits shareableToken if report is private.
+   * Lists all reports owned by the authenticated user.
    */
   public async listUserReports(userId: string, repositoryId?: string): Promise<IReport[]> {
-    let reports: any[] = [];
-    const query: any = { userId };
+    const query: Record<string, any> = { userId };
     if (repositoryId) query.repositoryId = repositoryId;
 
-    try {
-      reports = await Report.find(query).sort({ createdAt: -1 });
-    } catch {
-      reports = Array.from(memoryReports.values()).filter(
-        (r) => r.userId === userId && (!repositoryId || r.repositoryId === repositoryId)
-      );
-    }
-
-    if (reports.length === 0) {
-      reports = Array.from(memoryReports.values()).filter(
-        (r) => r.userId === userId && (!repositoryId || r.repositoryId === repositoryId)
-      );
-    }
+    const reports = await Report.find(query).sort({ createdAt: -1 });
 
     return reports.map((r) => {
-      const obj: any = r.toObject ? r.toObject() : { ...r };
+      const obj: any = r.toObject();
       if (!obj.isPublic) {
         delete obj.shareableToken;
       }
@@ -562,59 +484,40 @@ export class ReportService {
 
   /**
    * Toggles the public share status of a report.
-   * When enabling sharing: generates a fresh, non-guessable 48-char token.
-   * When disabling sharing: revokes old token and invalidates public lookup.
+   * Enabling always issues a fresh CSPRNG 48-char hex token.
+   * Disabling immediately revokes and rotates the stored token.
    */
   public async toggleShare(
     reportId: string,
     userId: string,
     isPublic: boolean
   ): Promise<IReport | null> {
-    let report: any = null;
-    try {
-      report = await Report.findOne({
-        $or: [{ _id: reportId }, { reportSlug: reportId }],
-      });
-    } catch {
-      report = memoryReports.get(reportId);
-    }
-
-    if (!report) {
-      report = memoryReports.get(reportId);
-    }
+    const report =
+      (await Report.findById(reportId)) || (await Report.findOne({ reportSlug: reportId }));
 
     if (!report) return null;
 
-    if (report.userId && report.userId.toString() !== userId && userId !== 'demo-user-id-001') {
+    if (report.userId.toString() !== userId) {
       throw new Error('UNAUTHORIZED_REPORT_ACCESS');
     }
 
-    // Invalidate old token from memory lookup table
-    if (report.shareableToken) {
-      memoryReportsByToken.delete(report.shareableToken);
+    // Rotate token on both enable AND disable so revoked tokens can never be reused
+    const newToken = crypto.randomBytes(24).toString('hex');
+    const updated = await Report.findByIdAndUpdate(
+      report._id,
+      {
+        isPublic,
+        shareableToken: newToken,
+      },
+      { new: true }
+    );
+
+    if (!updated) return null;
+    const obj: any = updated.toObject();
+    if (!obj.isPublic) {
+      delete obj.shareableToken;
     }
-
-    report.isPublic = isPublic;
-
-    if (isPublic) {
-      // Re-enabling sharing always produces a fresh cryptographically secure token
-      report.shareableToken = crypto.randomBytes(24).toString('hex');
-      memoryReportsByToken.set(report.shareableToken, report);
-    }
-
-    try {
-      await Report.findByIdAndUpdate(report._id, {
-        isPublic: report.isPublic,
-        shareableToken: report.shareableToken,
-      });
-    } catch {
-      // Memory fallback
-    }
-
-    memoryReports.set(report._id.toString(), report);
-    memoryReports.set(report.reportSlug, report);
-
-    return report;
+    return obj;
   }
 }
 

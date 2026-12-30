@@ -5,6 +5,7 @@ export interface IUser {
   githubId?: string;
   githubUsername?: string;
   avatarUrl?: string;
+  bio?: string;
   name: string;
   role: 'developer' | 'recruiter' | 'admin';
   encryptedGithubToken?: string;
@@ -12,7 +13,6 @@ export interface IUser {
     theme: 'dark' | 'light';
     emailNotifications: boolean;
     publicProfile: boolean;
-    customGeminiApiKey?: string;
   };
   createdAt?: Date;
   updatedAt?: Date;
@@ -254,7 +254,7 @@ export interface IInterviewQuestion {
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   topic: string;
   question: string;
-  fileCitation: string;
+  fileCitation?: string;
   codeSnippet?: string;
   modelAnswer: string;
   explanation: string;

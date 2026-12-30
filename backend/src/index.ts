@@ -14,17 +14,44 @@ const app = express();
 // Security and utility middleware
 app.use(helmet());
 
-// Dynamic CORS configuration supporting Vercel and configured frontend domains
-const allowedExplicitOrigins = [
-  env.CLIENT_URL,
-  env.FRONTEND_URL,
-  ...(env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((s) => s.trim()) : []),
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-].filter(Boolean);
+// Strict CORS configuration restricted to explicit production origins and same-project previews
+const normalizeOrigin = (raw: string): string => raw.trim().replace(/\/+$/, '');
 
-const vercelDomainRegex = /^https:\/\/[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*\.vercel\.app$/;
+const allowedExplicitOrigins = Array.from(
+  new Set(
+    [
+      env.CLIENT_URL,
+      env.FRONTEND_URL,
+      ...(env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',') : []),
+      ...(env.NODE_ENV !== 'production'
+        ? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000']
+        : []),
+    ]
+      .map(normalizeOrigin)
+      .filter(Boolean)
+  )
+);
+
+// Derive trusted preview regex ONLY from an explicitly configured project Vercel URL
+// (never allow arbitrary third-party *.vercel.app origins with credentials)
+const trustedPreviewPatterns: RegExp[] = [];
+for (const explicitOrigin of [env.CLIENT_URL, env.FRONTEND_URL]) {
+  const match = normalizeOrigin(explicitOrigin || '').match(/^https:\/\/([a-z0-9-]+)\.vercel\.app$/i);
+  if (match) {
+    const projectSlug = match[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    trustedPreviewPatterns.push(
+      new RegExp(`^https://${projectSlug}-[a-z0-9-]+\\.vercel\\.app$`, 'i')
+    );
+  }
+}
+
+const isOriginAllowed = (origin: string): boolean => {
+  const normalized = normalizeOrigin(origin);
+  if (allowedExplicitOrigins.includes(normalized)) {
+    return true;
+  }
+  return trustedPreviewPatterns.some((pattern) => pattern.test(normalized));
+};
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
@@ -32,16 +59,15 @@ const corsOptions: cors.CorsOptions = {
     if (!origin) {
       return callback(null, true);
     }
-    // Allow explicitly configured origins
-    if (allowedExplicitOrigins.includes(origin)) {
+    if (isOriginAllowed(origin)) {
       return callback(null, true);
     }
-    // Allow all Vercel production and preview deployment domains
-    if (vercelDomainRegex.test(origin)) {
-      return callback(null, true);
-    }
-    // Block unauthorized origins
-    callback(new Error(`CORS policy violation: Origin '${origin}' is not authorized.`));
+    // Block unauthorized origins with HTTP 403
+    const corsError = Object.assign(
+      new Error('CORS policy violation: Origin is not authorized.'),
+      { statusCode: 403, code: 'CORS_ORIGIN_DENIED' }
+    );
+    callback(corsError);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],

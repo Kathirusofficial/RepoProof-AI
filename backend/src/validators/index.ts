@@ -46,5 +46,10 @@ export const updateSettingsSchema = z.object({
   theme: z.enum(['dark', 'light']).optional(),
   emailNotifications: z.boolean().optional(),
   publicProfile: z.boolean().optional(),
-  customGeminiApiKey: z.string().optional(),
+});
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters long').max(100).optional(),
+  bio: z.string().max(500, 'Bio must be 500 characters or less').optional(),
+  avatarUrl: z.string().url('Avatar URL must be a valid URL').or(z.literal('')).optional(),
 });

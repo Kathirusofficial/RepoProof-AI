@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck,
@@ -6,17 +6,19 @@ import {
   Award,
   FileCode2,
   CheckCircle2,
-  Github,
   Search,
   ExternalLink,
   ChevronRight,
-  TrendingUp,
   Cpu,
-  Layers,
   Sparkles,
+  AlertCircle,
+  FileText,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRepo } from '../context/RepoContext';
+import { api } from '../services/api';
+import { VerificationReport } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -24,18 +26,62 @@ import { ProgressBar } from '../components/ui/ProgressBar';
 import { EmptyState } from '../components/ui/EmptyState';
 
 export const DashboardPage: React.FC = () => {
-  const { user, isGitHubConnected, toggleGitHubConnection } = useAuth();
+  const { user } = useAuth();
   const {
     repositories,
-    activeAnalysis,
     activeSkills,
+    reposError,
     importRepository,
     selectRepository,
     isLoading,
   } = useRepo();
+
   const [repoInput, setRepoInput] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
+  const [skillStats, setSkillStats] = useState<{
+    totalSkills: number;
+    totalVerifiedSkills: number;
+    totalCitations: number;
+  } | null>(null);
+  const [reports, setReports] = useState<VerificationReport[]>([]);
+  const [aiHealth, setAiHealth] = useState<{ configured: boolean; model?: string } | null>(null);
+  const [dataError, setDataError] = useState<string | null>(null);
+
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let mounted = true;
+    const loadDashboardTelemetry = async () => {
+      setDataError(null);
+      const [statsRes, reportsRes, healthRes] = await Promise.allSettled([
+        api.skills.getStats(),
+        api.reports.list(),
+        api.health(),
+      ]);
+
+      if (!mounted) return;
+
+      if (statsRes.status === 'fulfilled' && statsRes.value.data?.data) {
+        setSkillStats(statsRes.value.data.data);
+      }
+      if (reportsRes.status === 'fulfilled' && Array.isArray(reportsRes.value.data?.data)) {
+        setReports(reportsRes.value.data.data);
+      }
+      if (healthRes.status === 'fulfilled' && healthRes.value.data?.aiEngine) {
+        setAiHealth({
+          configured: Boolean(healthRes.value.data.aiEngine.configured),
+          model: healthRes.value.data.aiEngine.model,
+        });
+      } else {
+        setDataError('Unable to verify backend AI engine status.');
+      }
+    };
+
+    loadDashboardTelemetry();
+    return () => {
+      mounted = false;
+    };
+  }, [repositories.length, activeSkills.length]);
 
   const handleQuickImport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,55 +97,43 @@ export const DashboardPage: React.FC = () => {
   };
 
   const hasRepositories = repositories.length > 0;
-  const totalVerifiedSkills = activeSkills.length;
-  const totalEvidenceCitations = activeSkills.reduce(
-    (acc, skill) => acc + (skill.evidenceList?.length || 0),
-    0
-  );
+  const verifiedSkillsTotal = skillStats?.totalVerifiedSkills ?? 0;
+  const totalCitations = skillStats?.totalCitations ?? 0;
 
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-xl bg-gradient-to-r from-surface-card via-surface-elevated/40 to-surface-card border border-surface-border">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               Welcome back, {user?.name || 'Developer'}
             </h1>
             <Badge variant="emerald" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-              Verified
+              Authenticated
             </Badge>
           </div>
           <p className="text-sm text-slate-400">
-            Real source-code verification engine active. Skills are continuously benchmarked against git commits.
+            Import real GitHub repositories to inspect architecture, extract line-level evidence, and generate proof reports.
           </p>
         </div>
 
-        {/* GitHub Integration Status Banner */}
         <div className="flex items-center gap-3 shrink-0">
-          <div
-            onClick={toggleGitHubConnection}
-            className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-obsidian-950/70 border border-surface-border cursor-pointer hover:border-slate-600 transition-colors"
-          >
-            <Github className="w-5 h-5 text-slate-300" />
-            <div className="text-left">
-              <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                GitHub Identity
-                {isGitHubConnected ? (
-                  <span className="w-2 h-2 rounded-full bg-proof-emerald" />
-                ) : (
-                  <span className="w-2 h-2 rounded-full bg-slate-500" />
-                )}
-              </div>
-              <div className="text-[11px] font-mono text-slate-400">
-                {isGitHubConnected
-                  ? `@${user?.githubUsername || 'alexrivera-dev'}`
-                  : 'Click to Connect'}
-              </div>
-            </div>
-          </div>
+          <NavLink to="/repositories">
+            <Button size="sm" variant="primary" icon={<FolderGit2 className="w-4 h-4" />}>
+              Import Repository
+            </Button>
+          </NavLink>
         </div>
       </div>
+
+      {/* Backend Errors */}
+      {(reposError || dataError) && (
+        <div className="p-3 rounded-lg bg-proof-rose/10 border border-proof-rose/30 flex items-start gap-2 text-xs font-mono text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-proof-rose" />
+          <span>{reposError || dataError}</span>
+        </div>
+      )}
 
       {/* Quick Analyze Bar */}
       <Card className="p-4 bg-surface-card border-surface-border">
@@ -108,7 +142,7 @@ export const DashboardPage: React.FC = () => {
             <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Analyze any public GitHub repo (e.g. facebook/react, vercel/next.js, or your repository URL)..."
+              placeholder="Import any public GitHub repo (e.g. expressjs/express or https://github.com/owner/repo)..."
               value={repoInput}
               onChange={(e) => setRepoInput(e.target.value)}
               className="w-full pl-9 pr-4 py-2 bg-obsidian-900 border border-surface-border rounded-md text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-proof-emerald font-mono transition-colors"
@@ -121,7 +155,7 @@ export const DashboardPage: React.FC = () => {
             className="w-full sm:w-auto shrink-0"
             icon={<Sparkles className="w-4 h-4" />}
           >
-            Inspect & Verify
+            Import Repo
           </Button>
         </form>
         {importError && (
@@ -129,7 +163,7 @@ export const DashboardPage: React.FC = () => {
         )}
       </Card>
 
-      {/* Summary KPI Metrics */}
+      {/* Summary KPI Metrics (100% Real Persisted Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 flex items-center justify-between">
           <div className="space-y-1">
@@ -137,10 +171,10 @@ export const DashboardPage: React.FC = () => {
               Verified Skills
             </span>
             <div className="text-2xl font-bold text-white font-mono">
-              {totalVerifiedSkills}
+              {verifiedSkillsTotal}
             </div>
             <span className="text-[11px] text-proof-emerald flex items-center gap-1 font-mono">
-              <CheckCircle2 className="w-3 h-3" /> 100% Code-Backed
+              <CheckCircle2 className="w-3 h-3" /> Persisted in MongoDB
             </span>
           </div>
           <div className="w-10 h-10 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald">
@@ -151,13 +185,13 @@ export const DashboardPage: React.FC = () => {
         <Card className="p-4 flex items-center justify-between">
           <div className="space-y-1">
             <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-              Tracked Repos
+              Imported Repos
             </span>
             <div className="text-2xl font-bold text-white font-mono">
               {repositories.length}
             </div>
             <span className="text-[11px] text-slate-400 font-mono">
-              Public Repositories
+              GitHub Repositories
             </span>
           </div>
           <div className="w-10 h-10 rounded-lg bg-proof-cyan/10 border border-proof-cyan/30 flex items-center justify-center text-proof-cyan">
@@ -171,7 +205,7 @@ export const DashboardPage: React.FC = () => {
               Evidence Citations
             </span>
             <div className="text-2xl font-bold text-white font-mono">
-              {totalEvidenceCitations}
+              {totalCitations}
             </div>
             <span className="text-[11px] text-proof-cyan flex items-center gap-1 font-mono">
               <FileCode2 className="w-3 h-3" /> Line-Level Snippets
@@ -185,14 +219,14 @@ export const DashboardPage: React.FC = () => {
         <Card className="p-4 flex items-center justify-between">
           <div className="space-y-1">
             <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-              AI Intelligence
+              AI Engine
             </span>
             <div className="text-sm font-bold text-white font-mono flex items-center gap-1.5 pt-1">
               <Sparkles className="w-4 h-4 text-proof-indigo" />
-              <span>Gemini 1.5</span>
+              <span>{aiHealth === null ? 'Checking...' : aiHealth.configured ? aiHealth.model || 'Gemini' : 'Unavailable'}</span>
             </div>
-            <span className="text-[11px] text-proof-indigo flex items-center gap-1 font-mono">
-              <Cpu className="w-3 h-3" /> Grounded Analysis
+            <span className={`text-[11px] font-mono ${aiHealth?.configured ? 'text-proof-emerald' : 'text-amber-400'}`}>
+              {aiHealth === null ? 'Querying backend' : aiHealth.configured ? 'Live API configured' : 'Set GEMINI_API_KEY'}
             </span>
           </div>
           <div className="w-10 h-10 rounded-lg bg-proof-indigo/10 border border-proof-indigo/30 flex items-center justify-center text-proof-indigo">
@@ -201,14 +235,13 @@ export const DashboardPage: React.FC = () => {
         </Card>
       </div>
 
-      {/* Main Grid: Recently Analyzed Repositories & Verified Skills Overview */}
+      {/* Main Grid: Repositories & Active Verified Skills */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Repositories Section */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <FolderGit2 className="w-4 h-4 text-proof-cyan" />
-              Recently Analyzed Repositories
+              Your GitHub Repositories
             </h2>
             <NavLink
               to="/repositories"
@@ -220,14 +253,14 @@ export const DashboardPage: React.FC = () => {
 
           {!hasRepositories ? (
             <EmptyState
-              title="No Repositories Connected"
-              description="Connect your GitHub account or input any public repository to run code-level skill verification."
+              title="No Repositories Imported Yet"
+              description="Import a real public GitHub repository to run static analysis, extract line-level code evidence, and generate verified skill reports."
               actionLabel="Import First Repository"
               onAction={() => navigate('/repositories')}
             />
           ) : (
             <div className="space-y-3">
-              {repositories.map((repo) => (
+              {repositories.slice(0, 6).map((repo) => (
                 <Card
                   key={repo._id}
                   className="p-4 bg-surface-card hover:bg-surface-elevated/70 border-surface-border transition-colors cursor-pointer"
@@ -239,19 +272,19 @@ export const DashboardPage: React.FC = () => {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-white font-mono text-sm hover:text-proof-emerald transition-colors truncate">
+                        <span className="font-semibold text-white font-mono text-sm truncate">
                           {repo.fullName}
                         </span>
                         <Badge variant="neutral" size="sm">
-                          {repo.primaryLanguage}
+                          {repo.primaryLanguage || 'Unknown'}
                         </Badge>
-                        {repo.isDemo ? (
-                          <Badge variant="amber" size="sm">
-                            Sample Repo (Demo)
+                        {repo.analysisStatus === 'completed' ? (
+                          <Badge variant="emerald" size="sm">
+                            Analyzed
                           </Badge>
                         ) : (
-                          <Badge variant="emerald" size="sm">
-                            Live GitHub Data
+                          <Badge variant="cyan" size="sm" icon={<Clock className="w-3 h-3" />}>
+                            {repo.analysisStatus || 'Not Analyzed'}
                           </Badge>
                         )}
                       </div>
@@ -264,7 +297,7 @@ export const DashboardPage: React.FC = () => {
                       <span>★ {repo.starsCount}</span>
                       <span>⑂ {repo.forksCount}</span>
                       <Button size="sm" variant="outline" className="text-xs">
-                        View Analysis
+                        Inspect
                       </Button>
                     </div>
                   </div>
@@ -274,136 +307,138 @@ export const DashboardPage: React.FC = () => {
           )}
         </div>
 
-        {/* Right Col: Verified Skills Overview */}
+        {/* Active Repository Verified Skills */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <Award className="w-4 h-4 text-proof-emerald" />
-              Verified Skills Overview
+              Active Repo Skills
             </h2>
             <NavLink
               to="/skills"
               className="text-xs font-mono text-proof-emerald hover:underline flex items-center gap-1"
             >
-              Full Report <ChevronRight className="w-3 h-3" />
+              View All <ChevronRight className="w-3 h-3" />
             </NavLink>
           </div>
 
           <Card className="p-4 space-y-4">
-            <div className="text-xs font-mono text-slate-400">
-              Grounded in exact line citations from active repository:
-            </div>
-
-            {activeSkills.slice(0, 4).map((skill) => (
-              <div
-                key={skill._id}
-                className="p-3 rounded-lg bg-surface-base border border-surface-border space-y-2"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-200">
-                    {skill.skillName}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    {skill.isDemo && (
-                      <Badge variant="amber" size="sm">
-                        Demo
-                      </Badge>
-                    )}
-                    <Badge variant="emerald" size="sm">
-                      {Math.round(skill.confidenceScore * 100)}% Match
-                    </Badge>
-                  </div>
-                </div>
-                <ProgressBar
-                  value={skill.confidenceScore * 100}
-                  color="emerald"
-                />
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 pt-1">
-                  <span>Category: {skill.category}</span>
-                  <span className="text-slate-400 truncate max-w-[140px]">
-                    {skill.evidenceList?.[0]?.filePath || 'source'}
-                  </span>
-                </div>
+            {activeSkills.length === 0 ? (
+              <div className="text-center py-6 space-y-2">
+                <p className="text-xs font-mono text-slate-400">
+                  No verified skills recorded yet for the active repository.
+                </p>
+                <NavLink to="/repositories">
+                  <Button variant="outline" size="sm" className="text-xs">
+                    Import & Run Static Analysis
+                  </Button>
+                </NavLink>
               </div>
-            ))}
-
-            <NavLink to="/skills" className="block pt-2">
-              <Button variant="outline" size="sm" className="w-full text-xs">
-                Inspect Line Citations
-              </Button>
-            </NavLink>
+            ) : (
+              <>
+                <div className="text-xs font-mono text-slate-400">
+                  From actual scanned source files:
+                </div>
+                {activeSkills.slice(0, 4).map((skill) => (
+                  <div
+                    key={skill._id}
+                    className="p-3 rounded-lg bg-surface-base border border-surface-border space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-200 truncate">
+                        {skill.skillName}
+                      </span>
+                      <Badge variant="emerald" size="sm">
+                        {Math.round(skill.confidenceScore * 100)}%
+                      </Badge>
+                    </div>
+                    <ProgressBar value={skill.confidenceScore * 100} color="emerald" />
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 pt-1">
+                      <span className="capitalize">{skill.category}</span>
+                      <span className="text-slate-400 truncate max-w-[140px]">
+                        {skill.evidenceList?.[0]?.filePath || 'manifest'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                <NavLink to="/skills" className="block pt-2">
+                  <Button variant="outline" size="sm" className="w-full text-xs">
+                    Inspect Line Citations
+                  </Button>
+                </NavLink>
+              </>
+            )}
           </Card>
         </div>
       </div>
 
-      {/* Latest Analysis Reports Section */}
+      {/* Latest Persisted Proof Reports */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-proof-indigo" />
-            Latest Verification Reports
+            <FileText className="w-4 h-4 text-proof-indigo" />
+            Generated Proof Reports ({reports.length})
           </h2>
-          <span className="text-xs font-mono text-slate-500">
-            Cryptographically verifiable
-          </span>
+          <NavLink to="/reports" className="text-xs font-mono text-proof-cyan hover:underline">
+            Manage Reports
+          </NavLink>
         </div>
 
         <Card className="overflow-hidden p-0 border-surface-border">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-mono">
-              <thead className="bg-surface-base border-b border-surface-border text-slate-400">
-                <tr>
-                  <th className="py-3 px-4">Repository</th>
-                  <th className="py-3 px-4">Architecture</th>
-                  <th className="py-3 px-4">Verified Skills</th>
-                  <th className="py-3 px-4">Quality Index</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-border text-slate-300">
-                {repositories.map((repo) => (
-                  <tr key={repo._id} className="hover:bg-surface-elevated/40 transition-colors">
-                    <td className="py-3 px-4 font-semibold text-white flex items-center gap-2">
-                      <FolderGit2 className="w-3.5 h-3.5 text-proof-cyan" />
-                      <span>{repo.fullName}</span>
-                      {repo.isDemo && (
-                        <Badge variant="amber" size="sm">
-                          Demo
-                        </Badge>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-slate-400">
-                      {activeAnalysis?.detectedArchitecture?.pattern || 'Modular Pattern'}
-                    </td>
-                    <td className="py-3 px-4 text-proof-emerald">
-                      {activeSkills.length} Verified
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        <ProgressBar value={88} color="emerald" className="w-16" />
-                        <span>88%</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      {repo.isDemo ? (
-                        <Badge variant="amber" size="sm">Sample Report</Badge>
-                      ) : (
-                        <Badge variant="emerald" size="sm">Completed</Badge>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <NavLink to={`/repositories/${repo._id}/analysis`}>
-                        <Button size="sm" variant="ghost" className="text-xs">
-                          Report <ExternalLink className="w-3 h-3 ml-1" />
-                        </Button>
-                      </NavLink>
-                    </td>
+          {reports.length === 0 ? (
+            <div className="p-6 text-center text-xs font-mono text-slate-400">
+              No Developer Proof Reports generated yet. Analyze a repository and generate your first report on the{' '}
+              <NavLink to="/reports" className="text-proof-cyan hover:underline">
+                Proof Report page
+              </NavLink>
+              .
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs font-mono">
+                <thead className="bg-surface-base border-b border-surface-border text-slate-400">
+                  <tr>
+                    <th className="py-3 px-4">Repository</th>
+                    <th className="py-3 px-4">Code-Verified</th>
+                    <th className="py-3 px-4">Manifest-Detected</th>
+                    <th className="py-3 px-4">Visibility</th>
+                    <th className="py-3 px-4">Generated</th>
+                    <th className="py-3 px-4 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-surface-border text-slate-300">
+                  {reports.slice(0, 10).map((report) => (
+                    <tr key={report._id} className="hover:bg-surface-elevated/40 transition-colors">
+                      <td className="py-3 px-4 font-semibold text-white">
+                        {report.repositoryDetails?.fullName || 'Repository'}
+                      </td>
+                      <td className="py-3 px-4 text-proof-emerald">
+                        {report.verificationCategories?.codeVerified?.length ?? 0} skills
+                      </td>
+                      <td className="py-3 px-4 text-proof-cyan">
+                        {report.verificationCategories?.manifestDetected?.length ?? 0} items
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge variant={report.isPublic ? 'emerald' : 'neutral'} size="sm">
+                          {report.isPublic ? 'Public' : 'Private'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 text-slate-400">
+                        {new Date(report.generatedAt || report.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <NavLink to={`/reports/${report._id}`}>
+                          <Button size="sm" variant="ghost" className="text-xs">
+                            View <ExternalLink className="w-3 h-3 ml-1" />
+                          </Button>
+                        </NavLink>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       </div>
     </div>

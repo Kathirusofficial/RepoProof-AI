@@ -17,22 +17,23 @@ export const authenticate = (
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      // In development / demo mode, allow fallback demo user if configured
-      if (env.NODE_ENV === 'development' && req.headers['x-demo-user']) {
-        req.user = {
-          userId: 'demo-user-id-001',
-          email: 'developer@repoproof.ai',
-          role: 'developer',
-        };
-        return next();
-      }
-
       sendError(res, 'UNAUTHORIZED', 'Authentication token is required', 401);
       return;
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, env.JWT_SECRET) as AuthTokenPayload;
+    if (!token) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication token is required', 401);
+      return;
+    }
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as AuthTokenPayload;
+
+    if (!decoded.userId) {
+      sendError(res, 'INVALID_TOKEN', 'Authentication token payload is invalid', 401);
+      return;
+    }
 
     req.user = decoded;
     next();
@@ -54,7 +55,9 @@ export const optionalAuthenticate = (
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, env.JWT_SECRET) as AuthTokenPayload;
+      const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as AuthTokenPayload;
       req.user = decoded;
     }
   } catch {

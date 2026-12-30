@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import {
   Cpu,
@@ -43,22 +43,32 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
     activeAnalysis,
     activeSkills,
     activeFiles,
+    selectRepository,
     triggerAnalysis,
     triggerAIAnalysis,
     isAnalyzing,
     isAIAnalyzing,
+    analysisError,
     aiAnalysisError,
   } = useRepo();
   const [activeTab, setActiveTab] = useState<'aiAnalysis' | 'architecture' | 'files' | 'weaknesses' | 'metrics'>('aiAnalysis');
   const [fileSearch, setFileSearch] = useState('');
+  const [localAnalysisError, setLocalAnalysisError] = useState<string | null>(null);
   const [localAIError, setLocalAIError] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  // Keep activeRepo synchronized with URL param on deep links & page refresh
+  useEffect(() => {
+    if (id && id !== 'active' && activeRepo?._id !== id) {
+      selectRepository(id);
+    }
+  }, [id, activeRepo?._id, selectRepository]);
 
   if (!activeRepo) {
     return (
       <EmptyState
         title="No Repository Selected"
-        description="Select a repository from your collection to view in-depth code intelligence and static verification."
+        description="Import or select a real GitHub repository to view static analysis, code evidence, and AI insights."
         actionLabel="Go to Repositories"
         onAction={() => navigate('/repositories')}
       />
@@ -66,17 +76,21 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
   }
 
   const analysis = activeAnalysis;
-  const metrics = analysis?.qualityMetrics || {
-    modularityScore: 88,
-    securityScore: 84,
-    testCoverageEstimated: 75,
-    documentationScore: 80,
-  };
+  const metrics = analysis?.qualityMetrics || null;
 
-  const isAnalyzed = Boolean(analysis && (analysis.status === 'completed' || activeRepo.isDemo));
+  const isAnalyzed = Boolean(analysis && analysis.status === 'completed');
   const hasAIAnalysis = Boolean(
     analysis?.aiAnalysis && analysis.aiAnalysis.status === 'completed'
   );
+
+  const handleRunStaticScan = async () => {
+    setLocalAnalysisError(null);
+    try {
+      await triggerAnalysis(activeRepo._id);
+    } catch (err: any) {
+      setLocalAnalysisError(err.message || 'Static analysis failed');
+    }
+  };
 
   const handleRunAIAnalysis = async () => {
     setLocalAIError(null);
@@ -100,17 +114,13 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <FolderGit2 className="w-5 h-5 text-proof-cyan" />
             <h1 className="text-xl font-bold text-white font-mono">{activeRepo.fullName}</h1>
-            {activeRepo.isDemo ? (
-              <Badge variant="amber" size="sm">
-                Sample Analysis (Demo Baseline)
-              </Badge>
-            ) : hasAIAnalysis ? (
+            {hasAIAnalysis ? (
               <Badge variant="indigo" size="sm" icon={<Sparkles className="w-3 h-3" />}>
-                Gemini 1.5 Analysis Active
+                {analysis?.aiAnalysis?.modelUsed || 'Gemini AI'} Analysis Active
               </Badge>
             ) : isAnalyzed ? (
               <Badge variant="emerald" size="sm">
-                Live Static Analysis Completed
+                Static Analysis Completed
               </Badge>
             ) : (
               <Badge variant="cyan" size="sm">
@@ -140,7 +150,7 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
             size="sm"
             variant="secondary"
             isLoading={isAnalyzing}
-            onClick={() => triggerAnalysis(activeRepo._id)}
+            onClick={handleRunStaticScan}
             icon={<RefreshCw className="w-3.5 h-3.5" />}
           >
             Static Scan
@@ -154,15 +164,25 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* AI Error / Unavailable Banner */}
+      {/* Static Analysis / AI Error Banner */}
+      {(localAnalysisError || analysisError) && (
+        <Card className="p-4 bg-proof-rose/10 border-proof-rose/30 flex items-start gap-3 text-xs font-mono text-proof-rose">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-bold">Static Analysis Error:</div>
+            <div>{localAnalysisError || analysisError}</div>
+          </div>
+        </Card>
+      )}
+
       {(localAIError || aiAnalysisError) && (
         <Card className="p-4 bg-proof-rose/10 border-proof-rose/30 flex items-start gap-3 text-xs font-mono text-proof-rose">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="font-bold">Gemini AI Analysis Notice:</div>
+            <div className="font-bold">Gemini AI Analysis Error:</div>
             <div>{localAIError || aiAnalysisError}</div>
             <div className="text-slate-400 text-[11px] pt-1">
-              Note: To enable live Google Gemini AI capabilities, set <code className="text-proof-cyan">GEMINI_API_KEY</code> in your <code className="text-proof-cyan">backend/.env</code> file. Static code intelligence and evidence verification remain fully functional.
+              Ensure <code className="text-proof-cyan">GEMINI_API_KEY</code> is configured on the backend. No fabricated fallback results are shown.
             </div>
           </div>
         </Card>
@@ -174,7 +194,7 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
           <Sparkles className="w-5 h-5 shrink-0" />
           <div className="space-y-0.5">
             <div className="font-bold">
-              {isAIAnalyzing ? 'Orchestrating Gemini 1.5 Deep Technical Reasoning...' : 'Analyzing GitHub Repository Source Code...'}
+              {isAIAnalyzing ? 'Running Live Gemini AI Technical Analysis...' : 'Scanning GitHub Repository Source Code...'}
             </div>
             <div className="text-xs text-slate-300">
               {isAIAnalyzing
@@ -190,10 +210,16 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
         <Card className="p-4 space-y-1">
           <span className="text-[11px] font-mono text-slate-400 uppercase">Architecture Pattern</span>
           <div className="text-sm font-bold text-white truncate">
-            {analysis?.detectedArchitecture?.pattern || (isAnalyzed ? 'Modular Codebase' : 'Pending Analysis')}
+            {analysis?.detectedArchitecture?.pattern || 'Pending Analysis'}
           </div>
           <span className="text-[10px] font-mono text-proof-emerald flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> {Math.round((analysis?.detectedArchitecture?.confidence || 0.9) * 100)}% Confidence
+            {analysis?.detectedArchitecture?.confidence !== undefined ? (
+              <>
+                <CheckCircle2 className="w-3 h-3" /> {Math.round(analysis.detectedArchitecture.confidence * 100)}% Confidence
+              </>
+            ) : (
+              <span className="text-slate-500">Run static scan</span>
+            )}
           </span>
         </Card>
 
@@ -203,14 +229,14 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
             {analysis?.fileTreeSummary?.filteredCodeFiles || activeFiles?.files?.length || 0} Source Blobs
           </div>
           <span className="text-[10px] font-mono text-slate-400">
-            Node_modules & dist pruned
+            Generated dirs excluded
           </span>
         </Card>
 
         <Card className="p-4 space-y-1">
           <span className="text-[11px] font-mono text-slate-400 uppercase">Quality Index</span>
           <div className="text-sm font-bold text-white font-mono">
-            {metrics.modularityScore}% Modularity
+            {metrics ? `${metrics.modularityScore}% Modularity` : 'Pending Scan'}
           </div>
           <span className="text-[10px] font-mono text-proof-cyan">
             Component Isolation
@@ -294,15 +320,15 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
       {/* Tab: Gemini AI Deep Analysis (Phase 3 Core Feature) */}
       {activeTab === 'aiAnalysis' && (
         <div className="space-y-6">
-          {!hasAIAnalysis && !activeRepo.isDemo ? (
+          {!hasAIAnalysis ? (
             <Card className="p-8 text-center space-y-4 bg-surface-card border-surface-border">
               <div className="w-12 h-12 rounded-xl bg-proof-indigo/10 border border-proof-indigo/30 flex items-center justify-center mx-auto text-proof-indigo">
                 <Sparkles className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-lg mx-auto">
-                <h3 className="text-lg font-bold text-white">Execute Deep Gemini AI Code Analysis</h3>
+                <h3 className="text-lg font-bold text-white">Execute Live Gemini AI Code Analysis</h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Engage Google Gemini 1.5 to perform zero-hallucination analysis of project purpose, architectural layers, API design, security boundaries, and code-level weaknesses grounded directly in this repository's source code.
+                  Engage Google Gemini to analyze project purpose, architectural layers, API design, security boundaries, and code-level weaknesses grounded directly in fetched source files.
                 </p>
               </div>
               <div>
@@ -320,11 +346,11 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
               {/* AI Metadata Strip */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-surface-base border border-surface-border text-xs font-mono">
                 <div className="flex items-center gap-2 text-slate-300">
-                  <Badge variant="indigo" size="sm">Gemini 1.5 AI Analysis</Badge>
+                  <Badge variant="indigo" size="sm">Gemini AI Analysis</Badge>
                   <span className="text-slate-500">&bull;</span>
-                  <span>Model: <span className="text-proof-cyan">{analysis?.aiAnalysis?.modelUsed || analysis?.aiMetadata?.modelUsed || 'gemini-1.5-flash'}</span></span>
+                  <span>Model: <span className="text-proof-cyan">{analysis?.aiAnalysis?.modelUsed || analysis?.aiMetadata?.modelUsed || 'live'}</span></span>
                   <span className="text-slate-500">&bull;</span>
-                  <span>Zero-Hallucination Verified</span>
+                  <span>Evidence-Grounded</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <NavLink to="/interview">
@@ -897,9 +923,17 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
 
       {/* Tab 4: Engineering Health Radar */}
       {activeTab === 'metrics' && (
+        !metrics ? (
+          <EmptyState
+            title="No Quality Metrics Yet"
+            description="Run Static Scan to compute heuristic modularity, documentation, testing, and security indicators from real source files."
+            actionLabel="Run Static Scan"
+            onAction={handleRunStaticScan}
+          />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card className="p-5 space-y-5">
-            <h3 className="text-sm font-semibold text-white">Quality Dimensions</h3>
+            <h3 className="text-sm font-semibold text-white">Static Heuristic Indicators</h3>
             <div className="space-y-4">
               <div>
                 <div className="flex justify-between text-xs font-mono mb-1">
@@ -927,7 +961,7 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
 
               <div>
                 <div className="flex justify-between text-xs font-mono mb-1">
-                  <span className="text-slate-300">Documentation & OpenAPI Specs</span>
+                  <span className="text-slate-300">Documentation Score</span>
                   <span className="text-slate-300 font-bold">{metrics.documentationScore}%</span>
                 </div>
                 <ProgressBar value={metrics.documentationScore} color="indigo" />
@@ -939,16 +973,16 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-white">Verification Summary</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                RepoProof AI evaluated source modules, finding robust separation of concerns and high typing consistency.
+                Scores above are heuristic indicators derived from scanned files, not a full security audit or test coverage execution.
               </p>
               <div className="pt-2 space-y-2 text-xs font-mono text-slate-400">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
-                  <span>Verified core skills with exact line proofs</span>
+                  <span>{activeSkills.length} persisted skill record(s)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
-                  <span>Zero hardcoded production secrets detected</span>
+                  <AlertTriangle className="w-4 h-4 text-amber-400" />
+                  <span>{analysis?.weaknesses?.length || 0} weakness/review finding(s) reported</span>
                 </div>
               </div>
             </div>
@@ -960,6 +994,7 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
             </NavLink>
           </Card>
         </div>
+        )
       )}
     </div>
   );

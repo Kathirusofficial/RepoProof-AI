@@ -8,6 +8,7 @@ import {
   disableReportShare,
 } from '../controllers/reportController';
 import { authenticate } from '../middleware/auth';
+import { pdfRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.get('/', authenticate, listReports);
 router.get('/:id', authenticate, getReportById);
 
 // Download multi-page PDF
-router.get('/:id/pdf', authenticate, downloadReportPdf);
+router.get('/:id/pdf', authenticate, pdfRateLimiter, downloadReportPdf);
 
 // Share management
 router.post('/:id/share', authenticate, enableReportShare);

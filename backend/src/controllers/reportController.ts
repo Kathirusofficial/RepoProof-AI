@@ -11,7 +11,12 @@ import { logger } from '../utils/logger';
  */
 export const generateReport = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
+
     const analysisId = req.params.analysisId || req.body.analysisId;
     const repositoryId = req.body.repositoryId;
 
@@ -29,7 +34,8 @@ export const generateReport = async (req: AuthenticatedRequest, res: Response): 
     sendSuccess(res, report, 'Developer Proof Report generated successfully', 201);
   } catch (err: any) {
     logger.error(`Report generation failed: ${err.message}`);
-    sendError(res, 'REPORT_GEN_FAILED', err.message, 500);
+    const statusCode = err.message === 'UNAUTHORIZED_REPORT_ACCESS' ? 403 : err.status || 500;
+    sendError(res, 'REPORT_GEN_FAILED', err.message, statusCode);
   }
 };
 
@@ -38,9 +44,13 @@ export const generateReport = async (req: AuthenticatedRequest, res: Response): 
  */
 export const listReports = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const repositoryId = req.query.repositoryId as string | undefined;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const repositoryId = req.query.repositoryId as string | undefined;
     const reports = await defaultReportService.listUserReports(userId, repositoryId);
     sendSuccess(res, reports);
   } catch (err: any) {
@@ -54,9 +64,13 @@ export const listReports = async (req: AuthenticatedRequest, res: Response): Pro
  */
 export const getReportById = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const id = req.params.id as string;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const id = req.params.id as string;
     const report = await defaultReportService.getReportById(id, userId);
 
     if (!report) {
@@ -76,9 +90,13 @@ export const getReportById = async (req: AuthenticatedRequest, res: Response): P
  */
 export const downloadReportPdf = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const id = req.params.id as string;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const id = req.params.id as string;
     const report = await defaultReportService.getReportById(id, userId);
 
     if (!report) {
@@ -87,7 +105,6 @@ export const downloadReportPdf = async (req: AuthenticatedRequest, res: Response
     }
 
     const pdfBuffer = await PdfReportService.generateReportPdf(report);
-
     const filename = `RepoProof-${(report.repositoryDetails?.name || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -105,9 +122,13 @@ export const downloadReportPdf = async (req: AuthenticatedRequest, res: Response
  */
 export const enableReportShare = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const id = req.params.id as string;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const id = req.params.id as string;
     const updated = await defaultReportService.toggleShare(id, userId, true);
 
     if (!updated) {
@@ -139,9 +160,13 @@ export const enableReportShare = async (req: AuthenticatedRequest, res: Response
  */
 export const disableReportShare = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-    const id = req.params.id as string;
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
+    }
 
+    const id = req.params.id as string;
     const updated = await defaultReportService.toggleShare(id, userId, false);
 
     if (!updated) {
@@ -149,12 +174,10 @@ export const disableReportShare = async (req: AuthenticatedRequest, res: Respons
       return;
     }
 
+    // Never expose revoked or rotated tokens when report is private
     sendSuccess(
       res,
-      {
-        isPublic: false,
-        shareableToken: updated.shareableToken,
-      },
+      { isPublic: false },
       'Report sharing disabled. Report is now private.'
     );
   } catch (err: any) {
@@ -169,19 +192,16 @@ export const disableReportShare = async (req: AuthenticatedRequest, res: Respons
 
 /**
  * GET /api/v1/public/reports/:token
- * Unauthenticated public endpoint to view a verified proof report.
  */
 export const getPublicReport = async (req: Request, res: Response): Promise<void> => {
   try {
     const token = req.params.token as string;
-
     if (!token) {
       sendError(res, 'MISSING_TOKEN', 'Share token is required', 400);
       return;
     }
 
     const report = await defaultReportService.getPublicReportByToken(token);
-
     if (!report) {
       sendError(
         res,
@@ -201,12 +221,10 @@ export const getPublicReport = async (req: Request, res: Response): Promise<void
 
 /**
  * GET /api/v1/public/reports/:token/pdf
- * Unauthenticated public endpoint to download a verified report PDF.
  */
 export const downloadPublicReportPdf = async (req: Request, res: Response): Promise<void> => {
   try {
     const token = req.params.token as string;
-
     const report = await defaultReportService.getPublicReportByToken(token);
 
     if (!report) {
@@ -220,7 +238,6 @@ export const downloadPublicReportPdf = async (req: Request, res: Response): Prom
     }
 
     const pdfBuffer = await PdfReportService.generateReportPdf(report);
-
     const filename = `RepoProof-${(report.repositoryDetails?.name || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_')}-Verified.pdf`;
 
     res.setHeader('Content-Type', 'application/pdf');

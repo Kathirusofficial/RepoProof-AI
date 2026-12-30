@@ -2,58 +2,60 @@ import { Response } from 'express';
 import { User } from '../models/User';
 import { Repository } from '../models/Repository';
 import { Skill } from '../models/Skill';
-import { defaultAnalysisService } from '../services/analysisService';
 import { sendSuccess, sendError } from '../utils/response';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { logger } from '../utils/logger';
 
 export const getProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const userId = req.user?.userId || 'demo-user-id-001';
-
-    let user: any = null;
-    let repos: any[] = [];
-    let skills: any[] = [];
-
-    if (userId === 'demo-user-id-001') {
-      user = {
-        _id: 'demo-user-id-001',
-        name: 'Alex Rivera',
-        email: 'developer@repoproof.ai',
-        githubUsername: 'alexrivera-dev',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        role: 'developer',
-        bio: 'Full-Stack Distributed Systems Engineer & Open Source Contributor. Passionate about verifiable engineering standards.',
-        settings: { theme: 'dark', publicProfile: true, emailNotifications: true },
-        createdAt: new Date('2025-01-15'),
-      };
-
-      const memStore = defaultAnalysisService.getMemoryStore();
-      repos = Array.from(memStore.repositories.values());
-      for (const list of memStore.skills.values()) {
-        skills.push(...list);
-      }
-    } else {
-      user = await User.findById(userId);
-      repos = await Repository.find({ userId });
-      skills = await Skill.find({ userId });
+    const userId = req.user?.userId;
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
+      return;
     }
 
+    const user = await User.findById(userId);
     if (!user) {
       sendError(res, 'USER_NOT_FOUND', 'User profile not found', 404);
       return;
     }
 
+    const [repos, skills] = await Promise.all([
+      Repository.find({ userId }).sort({ updatedAt: -1 }),
+      Skill.find({ userId }).sort({ confidenceScore: -1 }),
+    ]);
+
+    const totalCitations = skills.reduce((acc, s) => acc + (s.evidenceList?.length || 0), 0);
+    const verifiedSkillsCount = skills.filter(
+      (s) => s.verificationStatus !== 'detected_unverified' && (s.evidenceList?.length || 0) > 0
+    ).length;
+    const verificationRate =
+      skills.length > 0 ? `${Math.round((verifiedSkillsCount / skills.length) * 100)}%` : 'N/A';
+
     sendSuccess(res, {
-      user,
+      user: {
+        id: user._id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        githubUsername: user.githubUsername,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
+        settings: user.settings,
+        createdAt: user.createdAt,
+      },
       stats: {
         totalRepositories: repos.length,
-        totalVerifiedSkills: skills.length,
-        verificationRate: skills.length > 0 ? '94%' : 'N/A',
+        totalVerifiedSkills: verifiedSkillsCount,
+        totalSkillsDetected: skills.length,
+        totalCitations,
+        verificationRate,
       },
       skills,
       repositories: repos,
     });
   } catch (err: any) {
+    logger.error(`Fetch profile failed: ${err.message}`);
     sendError(res, 'FETCH_PROFILE_FAILED', err.message, 500);
   }
 };
@@ -61,16 +63,39 @@ export const getProfile = async (req: AuthenticatedRequest, res: Response): Prom
 export const updateProfile = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
-    const { name, bio, avatarUrl } = req.body;
-
-    if (!userId || userId === 'demo-user-id-001') {
-      sendSuccess(res, { name, bio, avatarUrl }, 'Profile updated (Demo mode)');
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
       return;
     }
 
-    const updated = await User.findByIdAndUpdate(userId, { name, bio, avatarUrl }, { new: true });
-    sendSuccess(res, updated, 'Profile updated successfully');
+    const { name, bio, avatarUrl } = req.body;
+    const updateFields: Record<string, any> = {};
+    if (typeof name === 'string') updateFields.name = name.trim();
+    if (typeof bio === 'string') updateFields.bio = bio.trim();
+    if (typeof avatarUrl === 'string') updateFields.avatarUrl = avatarUrl.trim() || undefined;
+
+    const updated = await User.findByIdAndUpdate(userId, { $set: updateFields }, { new: true });
+    if (!updated) {
+      sendError(res, 'USER_NOT_FOUND', 'User profile not found', 404);
+      return;
+    }
+
+    sendSuccess(
+      res,
+      {
+        id: updated._id,
+        email: updated.email,
+        name: updated.name,
+        role: updated.role,
+        githubUsername: updated.githubUsername,
+        avatarUrl: updated.avatarUrl,
+        bio: updated.bio,
+        settings: updated.settings,
+      },
+      'Profile updated successfully'
+    );
   } catch (err: any) {
+    logger.error(`Update profile failed: ${err.message}`);
     sendError(res, 'UPDATE_PROFILE_FAILED', err.message, 500);
   }
 };
@@ -78,20 +103,24 @@ export const updateProfile = async (req: AuthenticatedRequest, res: Response): P
 export const getSettings = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
-
-    if (!userId || userId === 'demo-user-id-001') {
-      sendSuccess(res, {
-        theme: 'dark',
-        emailNotifications: true,
-        publicProfile: true,
-        hasCustomApiKey: false,
-      });
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
       return;
     }
 
     const user = await User.findById(userId);
-    sendSuccess(res, user?.settings || {});
+    if (!user) {
+      sendError(res, 'USER_NOT_FOUND', 'User record not found', 404);
+      return;
+    }
+
+    sendSuccess(res, {
+      theme: user.settings?.theme || 'dark',
+      emailNotifications: user.settings?.emailNotifications ?? true,
+      publicProfile: user.settings?.publicProfile ?? true,
+    });
   } catch (err: any) {
+    logger.error(`Fetch settings failed: ${err.message}`);
     sendError(res, 'FETCH_SETTINGS_FAILED', err.message, 500);
   }
 };
@@ -99,26 +128,40 @@ export const getSettings = async (req: AuthenticatedRequest, res: Response): Pro
 export const updateSettings = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const userId = req.user?.userId;
-    const { theme, emailNotifications, publicProfile, customGeminiApiKey } = req.body;
-
-    if (!userId || userId === 'demo-user-id-001') {
-      sendSuccess(res, { theme, emailNotifications, publicProfile }, 'Settings updated (Demo mode)');
+    if (!userId) {
+      sendError(res, 'UNAUTHORIZED', 'Authentication is required', 401);
       return;
     }
 
-    const updateData: any = {
-      'settings.theme': theme,
-      'settings.emailNotifications': emailNotifications,
-      'settings.publicProfile': publicProfile,
-    };
+    const { theme, emailNotifications, publicProfile } = req.body;
+    const updateData: Record<string, any> = {};
 
-    if (customGeminiApiKey) {
-      updateData['settings.customGeminiApiKey'] = customGeminiApiKey;
+    if (theme !== undefined) updateData['settings.theme'] = theme;
+    if (emailNotifications !== undefined) updateData['settings.emailNotifications'] = emailNotifications;
+    if (publicProfile !== undefined) updateData['settings.publicProfile'] = publicProfile;
+
+    const user = await User.findByIdAndUpdate(
+      userId,
+      { $set: updateData, $unset: { 'settings.customGeminiApiKey': '' } },
+      { new: true }
+    );
+
+    if (!user) {
+      sendError(res, 'USER_NOT_FOUND', 'User record not found', 404);
+      return;
     }
 
-    const user = await User.findByIdAndUpdate(userId, { $set: updateData }, { new: true });
-    sendSuccess(res, user?.settings, 'Settings updated successfully');
+    sendSuccess(
+      res,
+      {
+        theme: user.settings?.theme || 'dark',
+        emailNotifications: user.settings?.emailNotifications ?? true,
+        publicProfile: user.settings?.publicProfile ?? true,
+      },
+      'Settings updated successfully'
+    );
   } catch (err: any) {
+    logger.error(`Update settings failed: ${err.message}`);
     sendError(res, 'UPDATE_SETTINGS_FAILED', err.message, 500);
   }
 };
