@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   Repository,
   Analysis,
@@ -19,6 +19,7 @@ interface RepoContextType {
   activeInterviewSession: InterviewSession | null;
   activeFiles: RepositoryFilesResponse | null;
   isLoading: boolean;
+  isLoadingDetails: boolean;
   isAnalyzing: boolean;
   isAIAnalyzing: boolean;
   reposError: string | null;
@@ -58,13 +59,23 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [activeFiles, setActiveFiles] = useState<RepositoryFilesResponse | null>(null);
   const [activeInterviewSession, setActiveInterviewSession] = useState<InterviewSession | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isAIAnalyzing, setIsAIAnalyzing] = useState<boolean>(false);
   const [reposError, setReposError] = useState<string | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [aiAnalysisError, setAIAnalysisError] = useState<string | null>(null);
 
+  const activeRepoIdRef = useRef<string | null>(null);
+  const detailsRequestIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    activeRepoIdRef.current = activeRepo?._id ?? null;
+  }, [activeRepo]);
+
   const resetAllState = useCallback(() => {
+    detailsRequestIdRef.current += 1;
+    activeRepoIdRef.current = null;
     setRepositories([]);
     setActiveRepo(null);
     setActiveAnalysis(null);
@@ -72,6 +83,7 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setActiveInterviews([]);
     setActiveFiles(null);
     setActiveInterviewSession(null);
+    setIsLoadingDetails(false);
     setReposError(null);
     setAnalysisError(null);
     setAIAnalysisError(null);
@@ -97,6 +109,9 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loadRepoDetails = useCallback(
     async (repo: Repository) => {
+      const requestId = ++detailsRequestIdRef.current;
+      activeRepoIdRef.current = repo._id;
+
       // Immediately clear stale details from any previously active repository
       setActiveRepo(repo);
       setActiveAnalysis(null);
@@ -106,28 +121,38 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setActiveInterviewSession(null);
       setAnalysisError(null);
       setAIAnalysisError(null);
+      setIsLoadingDetails(true);
 
-      // Load live files, analysis, skills, and interviews in parallel
-      const [evidenceRes, analysisRes, interviewsRes] = await Promise.allSettled([
-        api.repos.getEvidence(repo._id),
-        api.analyses.getByRepo(repo._id),
-        api.interviews.getByRepo(repo._id),
-        fetchRepositoryFiles(repo._id),
-      ]);
+      try {
+        // Load live files, analysis, skills, and interviews in parallel
+        const [evidenceRes, analysisRes, interviewsRes] = await Promise.allSettled([
+          api.repos.getEvidence(repo._id),
+          api.analyses.getByRepo(repo._id),
+          api.interviews.getByRepo(repo._id),
+          fetchRepositoryFiles(repo._id),
+        ]);
 
-      if (evidenceRes.status === 'fulfilled') {
-        const skills = evidenceRes.value.data?.data?.verifiedSkills;
-        setActiveSkills(Array.isArray(skills) ? skills : []);
-      }
+        // Discard stale responses if another repository was selected mid-flight
+        if (detailsRequestIdRef.current !== requestId) return;
 
-      if (analysisRes.status === 'fulfilled' && analysisRes.value.data?.data) {
-        setActiveAnalysis(analysisRes.value.data.data);
-      } else {
-        setActiveAnalysis(null);
-      }
+        if (evidenceRes.status === 'fulfilled') {
+          const skills = evidenceRes.value.data?.data?.verifiedSkills;
+          setActiveSkills(Array.isArray(skills) ? skills : []);
+        }
 
-      if (interviewsRes.status === 'fulfilled' && Array.isArray(interviewsRes.value.data?.data)) {
-        setActiveInterviews(interviewsRes.value.data.data);
+        if (analysisRes.status === 'fulfilled' && analysisRes.value.data?.data) {
+          setActiveAnalysis(analysisRes.value.data.data);
+        } else {
+          setActiveAnalysis(null);
+        }
+
+        if (interviewsRes.status === 'fulfilled' && Array.isArray(interviewsRes.value.data?.data)) {
+          setActiveInterviews(interviewsRes.value.data.data);
+        }
+      } finally {
+        if (detailsRequestIdRef.current === requestId) {
+          setIsLoadingDetails(false);
+        }
       }
     },
     [fetchRepositoryFiles]
@@ -147,19 +172,23 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setRepositories(liveRepos);
 
       if (liveRepos.length === 0) {
+        detailsRequestIdRef.current += 1;
+        activeRepoIdRef.current = null;
         setActiveRepo(null);
         setActiveAnalysis(null);
         setActiveSkills([]);
         setActiveInterviews([]);
         setActiveFiles(null);
         setActiveInterviewSession(null);
+        setIsLoadingDetails(false);
       } else {
-        setActiveRepo((prev) => {
-          const stillExists = prev && liveRepos.find((r) => r._id === prev._id);
-          if (stillExists) return stillExists;
-          loadRepoDetails(liveRepos[0]);
-          return liveRepos[0];
-        });
+        const currentId = activeRepoIdRef.current;
+        const stillExists = currentId ? liveRepos.find((r) => r._id === currentId) : undefined;
+        if (stillExists) {
+          setActiveRepo(stillExists);
+        } else {
+          await loadRepoDetails(liveRepos[0]);
+        }
       }
     } catch (err: any) {
       const msg =
@@ -319,7 +348,7 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const errorMsg =
         err.response?.data?.error?.message ||
         err.message ||
-        'Failed to execute Gemini AI deep analysis';
+        'Failed to run deep repository analysis';
       setAIAnalysisError(errorMsg);
       throw new Error(errorMsg);
     } finally {
@@ -416,6 +445,7 @@ export const RepoProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeInterviewSession,
         activeFiles,
         isLoading,
+        isLoadingDetails,
         isAnalyzing,
         isAIAnalyzing,
         reposError,

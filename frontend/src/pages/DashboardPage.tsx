@@ -10,7 +10,8 @@ import {
   ExternalLink,
   ChevronRight,
   Cpu,
-  Sparkles,
+  Activity,
+  ArrowRight,
   AlertCircle,
   FileText,
   Clock,
@@ -29,11 +30,13 @@ export const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const {
     repositories,
+    activeRepo,
     activeSkills,
     reposError,
     importRepository,
     selectRepository,
     isLoading,
+    isLoadingDetails,
   } = useRepo();
 
   const [repoInput, setRepoInput] = useState('');
@@ -73,7 +76,7 @@ export const DashboardPage: React.FC = () => {
           model: healthRes.value.data.aiEngine.model,
         });
       } else {
-        setDataError('Unable to verify backend AI engine status.');
+        setDataError('Unable to verify deep analysis availability.');
       }
     };
 
@@ -81,7 +84,7 @@ export const DashboardPage: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [repositories.length, activeSkills.length]);
+  }, [repositories.length, activeRepo?._id, activeSkills.length]);
 
   const handleQuickImport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +106,7 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-xl bg-gradient-to-r from-surface-card via-surface-elevated/40 to-surface-card border border-surface-border">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-lg bg-surface-card border border-surface-border">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
@@ -153,7 +156,7 @@ export const DashboardPage: React.FC = () => {
             isLoading={isLoading}
             size="md"
             className="w-full sm:w-auto shrink-0"
-            icon={<Sparkles className="w-4 h-4" />}
+            icon={<ArrowRight className="w-4 h-4" />}
           >
             Import Repo
           </Button>
@@ -174,7 +177,7 @@ export const DashboardPage: React.FC = () => {
               {verifiedSkillsTotal}
             </div>
             <span className="text-[11px] text-proof-emerald flex items-center gap-1 font-mono">
-              <CheckCircle2 className="w-3 h-3" /> Persisted in MongoDB
+              <CheckCircle2 className="w-3 h-3" /> All Repos · MongoDB
             </span>
           </div>
           <div className="w-10 h-10 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald">
@@ -219,18 +222,17 @@ export const DashboardPage: React.FC = () => {
         <Card className="p-4 flex items-center justify-between">
           <div className="space-y-1">
             <span className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-              AI Engine
+              Deep Analysis
             </span>
             <div className="text-sm font-bold text-white font-mono flex items-center gap-1.5 pt-1">
-              <Sparkles className="w-4 h-4 text-proof-indigo" />
-              <span>{aiHealth === null ? 'Checking...' : aiHealth.configured ? aiHealth.model || 'Gemini' : 'Unavailable'}</span>
+              <span>{aiHealth === null ? 'Checking...' : aiHealth.configured ? 'Ready' : 'Unavailable'}</span>
             </div>
             <span className={`text-[11px] font-mono ${aiHealth?.configured ? 'text-proof-emerald' : 'text-amber-400'}`}>
-              {aiHealth === null ? 'Querying backend' : aiHealth.configured ? 'Live API configured' : 'Set GEMINI_API_KEY'}
+              {aiHealth === null ? 'Checking server status' : aiHealth.configured ? 'Insights & interviews ready' : 'Server configuration required'}
             </span>
           </div>
-          <div className="w-10 h-10 rounded-lg bg-proof-indigo/10 border border-proof-indigo/30 flex items-center justify-center text-proof-indigo">
-            <Sparkles className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-lg bg-surface-elevated border border-surface-border flex items-center justify-center text-proof-cyan">
+            <Activity className="w-5 h-5" />
           </div>
         </Card>
       </div>
@@ -323,21 +325,27 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <Card className="p-4 space-y-4">
-            {activeSkills.length === 0 ? (
+            {isLoadingDetails ? (
               <div className="text-center py-6 space-y-2">
                 <p className="text-xs font-mono text-slate-400">
-                  No verified skills recorded yet for the active repository.
+                  Loading verified skills{activeRepo ? ` for ${activeRepo.fullName}` : ''}...
                 </p>
-                <NavLink to="/repositories">
+              </div>
+            ) : activeSkills.length === 0 ? (
+              <div className="text-center py-6 space-y-2">
+                <p className="text-xs font-mono text-slate-400">
+                  No verified skills recorded yet for {activeRepo ? activeRepo.fullName : 'the active repository'}.
+                </p>
+                <NavLink to={activeRepo ? `/repositories/${activeRepo._id}/analysis` : '/repositories'}>
                   <Button variant="outline" size="sm" className="text-xs">
-                    Import & Run Static Analysis
+                    {activeRepo ? 'Open Repository Analysis' : 'Import & Run Static Analysis'}
                   </Button>
                 </NavLink>
               </div>
             ) : (
               <>
-                <div className="text-xs font-mono text-slate-400">
-                  From actual scanned source files:
+                <div className="text-xs font-mono text-slate-400 truncate">
+                  {activeRepo ? `From ${activeRepo.fullName}:` : 'From scanned source files:'}
                 </div>
                 {activeSkills.slice(0, 4).map((skill) => (
                   <div
@@ -429,7 +437,7 @@ export const DashboardPage: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <NavLink to={`/reports/${report._id}`}>
                           <Button size="sm" variant="ghost" className="text-xs">
-                            View <ExternalLink className="w-3 h-3 ml-1" />
+                            View <ExternalLink className="w-3 h-3 shrink-0" />
                           </Button>
                         </NavLink>
                       </td>

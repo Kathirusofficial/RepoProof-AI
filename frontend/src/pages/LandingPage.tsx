@@ -10,7 +10,7 @@ import {
   Github,
   CheckCircle2,
   Layers,
-  Sparkles,
+  GitBranch,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -22,12 +22,12 @@ export const LandingPage: React.FC = () => {
       {/* Navigation Header */}
       <nav className="border-b border-surface-border bg-surface-base/80 backdrop-blur sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald shadow-glow">
-            <ShieldCheck className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
+            <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="flex flex-col">
-            <span className="font-bold tracking-tight text-white font-mono text-lg">RepoProof AI</span>
-            <span className="text-[10px] text-slate-400 font-mono tracking-wider">EVIDENCE-BACKED SKILL VERIFICATION</span>
+            <span className="font-bold tracking-tight text-white font-mono text-base">RepoProof AI</span>
+            <span className="text-[10px] text-slate-500 font-mono tracking-wider">ENGINEERING SKILL VERIFICATION</span>
           </div>
         </div>
 
@@ -47,15 +47,14 @@ export const LandingPage: React.FC = () => {
 
       {/* Hero Section */}
       <section className="relative px-6 pt-20 pb-16 max-w-6xl mx-auto text-center space-y-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-xs font-mono text-slate-300 shadow-subtle">
-          <Sparkles className="w-3.5 h-3.5 text-proof-cyan" />
-          <span>Powered by Google Gemini AI & Live GitHub REST API</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-proof-emerald" />
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-xs font-mono text-slate-300">
+          <GitBranch className="w-3.5 h-3.5 text-proof-emerald" />
+          <span>Read-Only GitHub Repository Analysis & Code Verification</span>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white max-w-4xl mx-auto leading-tight">
           Verify Developer Skills Through{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-proof-emerald via-emerald-300 to-proof-cyan">
+          <span className="text-proof-emerald">
             Real Source Code
           </span>
           , Not Resumes.
@@ -125,9 +124,9 @@ export const LandingPage: React.FC = () => {
                 </p>
               </div>
               <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">
-                <span className="text-proof-indigo font-bold">03. Gemini AI</span>
+                <span className="text-teal-300 font-bold">03. Deep Review</span>
                 <p className="text-slate-400 font-sans leading-relaxed">
-                  When configured, Gemini analyzes real code excerpts for architecture, validated weaknesses, and grounded interview questions.
+                  Inspects fetched code excerpts to produce architecture notes, validated weakness findings, and repository-grounded interview questions.
                 </p>
               </div>
               <div className="p-4 rounded-lg bg-surface-card border border-surface-border space-y-2">

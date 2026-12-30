@@ -12,6 +12,82 @@ import {
   IReportAssessment,
 } from '../types';
 
+/**
+ * Non-destructive display-layer sanitization for reports.
+ * Removes provider/model branding from user-facing summary, architecture,
+ * and insight fields without modifying persisted MongoDB documents.
+ */
+export function sanitizeReportText(text?: string): string {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/live\s+Gemini\s+AI\s+observations\s*\([^)]*\)/gi, 'deep repository analysis observations')
+    .replace(/live\s+Gemini\s+AI\s+observations/gi, 'deep repository analysis observations')
+    .replace(/Gemini\s+AI\s+architecture\s+analysis\s+has\s+not\s+been\s+executed\s+for\s+this\s+report\s+yet\.?/gi, 'Deep repository architecture analysis has not been executed for this report yet.')
+    .replace(/Gemini\s+AI\s+analysis\s+not\s+yet\s+run/gi, 'deep repository analysis not yet run')
+    .replace(/Google\s+Gemini\s+API/gi, 'repository analysis engine')
+    .replace(/Google\s+Gemini/gi, 'Repository Analysis')
+    .replace(/Gemini\s+AI/gi, 'Repository Analysis')
+    .replace(/\s*\(gemini-[^)]*\)/gi, '')
+    .replace(/\bgemini-[a-z0-9.\-]+\b/gi, 'Repository Analysis');
+}
+
+export function sanitizeReportForDisplay<T = any>(raw: T): T {
+  if (!raw || typeof raw !== 'object') return raw;
+  const obj: any = { ...(raw as any) };
+
+  if (obj.summary && typeof obj.summary === 'object') {
+    obj.summary = {
+      ...obj.summary,
+      executiveSummary: sanitizeReportText(obj.summary.executiveSummary),
+    };
+  }
+
+  if (obj.assessment && typeof obj.assessment === 'object') {
+    const assessment = { ...obj.assessment };
+    if (assessment.architectureUnderstanding && typeof assessment.architectureUnderstanding === 'object') {
+      assessment.architectureUnderstanding = {
+        ...assessment.architectureUnderstanding,
+        observations: sanitizeReportText(assessment.architectureUnderstanding.observations),
+      };
+    }
+    if (typeof assessment.methodologyNote === 'string') {
+      assessment.methodologyNote = assessment.methodologyNote
+        .replace(/AI-Inferred observations/gi, 'Repository Analysis observations');
+    }
+    obj.assessment = assessment;
+  }
+
+  if (obj.verificationCategories && typeof obj.verificationCategories === 'object') {
+    const cats = { ...obj.verificationCategories };
+    if (Array.isArray(cats.aiInferred)) {
+      cats.aiInferred = cats.aiInferred.map((item: any) => ({
+        ...item,
+        title:
+          item?.title === 'AI-Observed Engineering Strength'
+            ? 'Engineering Strength Observation'
+            : sanitizeReportText(item?.title),
+        description: sanitizeReportText(item?.description),
+        source:
+          !item?.source || /gemini|google|model/i.test(String(item.source))
+            ? 'Repository Analysis'
+            : item.source,
+      }));
+    }
+    obj.verificationCategories = cats;
+  }
+
+  if (obj.geminiAnalysisSummary && typeof obj.geminiAnalysisSummary === 'object') {
+    const { modelUsed: _omittedModel, ...restSummary } = obj.geminiAnalysisSummary;
+    obj.geminiAnalysisSummary = {
+      ...restSummary,
+      projectPurpose: sanitizeReportText(restSummary.projectPurpose),
+      architectureOverview: sanitizeReportText(restSummary.architectureOverview),
+    };
+  }
+
+  return obj as T;
+}
+
 export class ReportService {
   /**
    * Generates a new comprehensive, evidence-grounded Developer Proof Report
@@ -180,7 +256,7 @@ export class ReportService {
       }
     }
 
-    // AI-Inferred Insights (only populated when live Gemini analysis actually ran)
+    // Repository Analysis Insights (only populated when live deep analysis actually ran)
     const aiInferred: Array<{ title: string; description: string; category: string; source: string }> = [];
     const hasCompletedAI = analysis.aiAnalysis?.status === 'completed';
     const modelUsed = hasCompletedAI ? analysis.aiAnalysis.modelUsed : undefined;
@@ -191,7 +267,7 @@ export class ReportService {
           title: 'Project Purpose & Domain Context',
           description: analysis.aiAnalysis.projectPurpose,
           category: 'architecture',
-          source: modelUsed,
+          source: 'Repository Analysis',
         });
       }
       if (analysis.aiAnalysis.architectureOverview) {
@@ -199,16 +275,16 @@ export class ReportService {
           title: 'High-Level Architecture Design',
           description: analysis.aiAnalysis.architectureOverview,
           category: 'architecture',
-          source: modelUsed,
+          source: 'Repository Analysis',
         });
       }
       if (analysis.aiAnalysis.technicalStrengths) {
         for (const str of analysis.aiAnalysis.technicalStrengths) {
           aiInferred.push({
-            title: 'AI-Observed Engineering Strength',
+            title: 'Engineering Strength Observation',
             description: str,
             category: 'strengths',
-            source: modelUsed,
+            source: 'Repository Analysis',
           });
         }
       }
@@ -217,7 +293,7 @@ export class ReportService {
           title: 'API Design Patterns',
           description: analysis.aiAnalysis.apiDesignObservations,
           category: 'api',
-          source: modelUsed,
+          source: 'Repository Analysis',
         });
       }
     }
@@ -302,7 +378,7 @@ export class ReportService {
         description: analysis.detectedArchitecture?.description || 'Run static analysis to detect architecture patterns.',
         observations:
           (hasCompletedAI && analysis.aiAnalysis?.architectureOverview) ||
-          'Gemini AI architecture analysis has not been executed for this report yet.',
+          'Deep repository architecture analysis has not been executed for this report yet.',
       },
       testingEvidence: {
         hasTests: (analysis.detectedTestingFrameworks?.length || 0) > 0,
@@ -324,7 +400,7 @@ export class ReportService {
       },
       interviewPerformance: interviewPerf,
       methodologyNote:
-        'RepoProof AI transparently separates Code-Verified source evidence, Manifest-Detected dependencies, AI-Inferred observations, and Needs-Manual-Review items. It does NOT invent employability scores or claim authorship.',
+        'RepoProof AI transparently separates Code-Verified source evidence, Manifest-Detected dependencies, Repository Analysis observations, and Needs-Manual-Review items. It does NOT invent employability scores or claim authorship.',
     };
 
     const reportSlug = `${repoName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now().toString(36)}`;
@@ -363,7 +439,7 @@ export class ReportService {
       repositoryDetails,
       summary: {
         headline: `Developer Proof Report: ${repoFullName}`,
-        executiveSummary: `Evidence-based assessment for ${repoFullName}. Grounded in ${codeVerified.length} code-verified skills, ${manifestDetected.length} manifest-detected technologies${hasCompletedAI ? `, and live Gemini AI observations (${modelUsed})` : ' (Gemini AI analysis not yet run)'}.`,
+        executiveSummary: `Evidence-based assessment for ${repoFullName}. Grounded in ${codeVerified.length} code-verified skills, ${manifestDetected.length} manifest-detected technologies${hasCompletedAI ? ', and deep repository analysis observations' : ' (deep repository analysis not yet run)'}.`,
         topStrengths: codeVerified.slice(0, 4).map((c) => c.skillName),
         primaryStack,
       },
@@ -394,7 +470,7 @@ export class ReportService {
       delete returnReport.shareableToken;
     }
 
-    return returnReport;
+    return sanitizeReportForDisplay(returnReport);
   }
 
   /**
@@ -415,7 +491,7 @@ export class ReportService {
       delete reportObj.shareableToken;
     }
 
-    return reportObj;
+    return sanitizeReportForDisplay(reportObj);
   }
 
   /**
@@ -461,7 +537,7 @@ export class ReportService {
       isOutdated: report.isOutdated,
     };
 
-    return sanitized;
+    return sanitizeReportForDisplay(sanitized);
   }
 
   /**
@@ -478,7 +554,7 @@ export class ReportService {
       if (!obj.isPublic) {
         delete obj.shareableToken;
       }
-      return obj;
+      return sanitizeReportForDisplay(obj);
     });
   }
 
@@ -517,7 +593,7 @@ export class ReportService {
     if (!obj.isPublic) {
       delete obj.shareableToken;
     }
-    return obj;
+    return sanitizeReportForDisplay(obj);
   }
 }
 

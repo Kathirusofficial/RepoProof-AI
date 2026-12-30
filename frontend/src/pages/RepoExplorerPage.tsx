@@ -7,7 +7,8 @@ import {
   Star,
   GitFork,
   ExternalLink,
-  Sparkles,
+  FileSearch,
+  ArrowRight,
   Filter,
   CheckCircle2,
   Clock,
@@ -299,7 +300,7 @@ export const RepoExplorerPage: React.FC = () => {
                       variant="primary"
                       isLoading={isCurrentlyAnalyzing}
                       onClick={() => handleRunAnalysis(repo._id)}
-                      icon={<Sparkles className="w-3.5 h-3.5" />}
+                      icon={<FileSearch className="w-3.5 h-3.5" />}
                     >
                       {hasAnalysis ? 'Re-Analyze' : 'Analyze'}
                     </Button>
@@ -360,7 +361,7 @@ export const RepoExplorerPage: React.FC = () => {
             <Button
               type="submit"
               isLoading={importing}
-              icon={<Sparkles className="w-4 h-4" />}
+              icon={<ArrowRight className="w-4 h-4" />}
             >
               {importing ? 'Fetching from GitHub...' : 'Import Repository'}
             </Button>

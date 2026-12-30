@@ -133,7 +133,7 @@ export const ProfilePage: React.FC = () => {
               <img
                 src={user.avatarUrl}
                 alt={user.name}
-                className="w-20 h-20 rounded-full border-2 border-proof-emerald object-cover shadow-glow"
+                className="w-20 h-20 rounded-full border-2 border-proof-emerald object-cover"
               />
             ) : (
               <div className="w-20 h-20 rounded-full border-2 border-proof-emerald bg-proof-emerald/10 text-proof-emerald flex items-center justify-center text-2xl font-bold font-mono">

@@ -17,12 +17,12 @@ export const Badge: React.FC<BadgeProps> = ({
   icon,
 }) => {
   const variants = {
-    emerald: 'bg-proof-emerald/10 text-emerald-400 border-proof-emerald/30',
-    cyan: 'bg-proof-cyan/10 text-cyan-400 border-proof-cyan/30',
-    indigo: 'bg-proof-indigo/10 text-indigo-400 border-proof-indigo/30',
-    amber: 'bg-proof-amber/10 text-amber-400 border-proof-amber/30',
-    rose: 'bg-proof-rose/10 text-rose-400 border-proof-rose/30',
-    neutral: 'bg-surface-elevated text-slate-300 border-surface-border',
+    emerald: 'bg-proof-emerald/10 text-emerald-400 border-proof-emerald/25',
+    cyan: 'bg-teal-500/10 text-teal-300 border-teal-500/25',
+    indigo: 'bg-surface-elevated text-zinc-200 border-surface-border-light',
+    amber: 'bg-proof-amber/10 text-amber-400 border-proof-amber/25',
+    rose: 'bg-proof-rose/10 text-rose-400 border-proof-rose/25',
+    neutral: 'bg-surface-elevated text-zinc-300 border-surface-border',
   };
 
   const sizes = {

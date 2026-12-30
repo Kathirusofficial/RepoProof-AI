@@ -13,8 +13,8 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const glowStyles = {
     none: '',
-    emerald: 'hover:shadow-glow hover:border-proof-emerald/40 transition-all duration-200',
-    cyan: 'hover:shadow-cyan-glow hover:border-proof-cyan/40 transition-all duration-200',
+    emerald: 'hover:border-proof-emerald/40 transition-colors duration-150',
+    cyan: 'hover:border-proof-cyan/40 transition-colors duration-150',
   };
 
   return (

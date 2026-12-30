@@ -15,7 +15,7 @@ import {
   Menu,
   X,
   ExternalLink,
-  Sparkles,
+  Activity,
   FileText,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -89,8 +89,8 @@ export const AppLayout: React.FC = () => {
           </button>
 
           <NavLink to="/dashboard" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald shadow-glow">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
+              <ShieldCheck className="w-4 h-4" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-1.5">
@@ -261,13 +261,13 @@ export const AppLayout: React.FC = () => {
             })}
           </div>
 
-          {/* Live AI Engine Health Status Card */}
+          {/* Analysis Engine Health Status Card */}
           <div className="p-4 border-t border-surface-border">
             <div className="p-3 rounded-lg bg-surface-card border border-surface-border">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-proof-cyan" />
-                  Gemini Engine
+                  <Activity className="w-3.5 h-3.5 text-proof-cyan" />
+                  Analysis Engine
                 </span>
                 {aiStatus === null ? (
                   <span className="text-[10px] font-mono text-slate-400 bg-surface-elevated px-1.5 py-0.5 rounded">
@@ -275,7 +275,7 @@ export const AppLayout: React.FC = () => {
                   </span>
                 ) : aiStatus.configured ? (
                   <span className="text-[10px] font-mono text-proof-emerald bg-proof-emerald/10 px-1.5 py-0.5 rounded border border-proof-emerald/20">
-                    Configured
+                    Ready
                   </span>
                 ) : (
                   <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20">
@@ -285,8 +285,8 @@ export const AppLayout: React.FC = () => {
               </div>
               <p className="text-[11px] text-slate-400 leading-relaxed mb-3">
                 {aiStatus?.configured
-                  ? `Live model: ${aiStatus.model || 'configured'}. All evidence requires exact source citations.`
-                  : 'GEMINI_API_KEY is not configured on the backend. Static analysis remains available.'}
+                  ? 'Deep repository analysis and rubric-based interview evaluation are ready.'
+                  : 'Deep analysis is not configured on this server. Static scan and code evidence remain available.'}
               </p>
               <NavLink to="/repositories">
                 <Button size="sm" variant="outline" className="w-full text-xs">

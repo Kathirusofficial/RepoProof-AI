@@ -186,22 +186,22 @@ export const SettingsPage: React.FC = () => {
           </div>
         </Card>
 
-        {/* Backend-Managed Gemini AI Status */}
+        {/* Backend-Managed Analysis Engine Status */}
         <Card className="p-6 bg-surface-card border-surface-border space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-proof-cyan/10 border border-proof-cyan/30 flex items-center justify-center text-proof-cyan">
+              <div className="w-10 h-10 rounded-lg bg-surface-elevated border border-surface-border flex items-center justify-center text-proof-cyan">
                 <Key className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-white">Google Gemini AI Engine</h3>
+                <h3 className="text-sm font-semibold text-white">Deep Analysis Service</h3>
                 <p className="text-xs text-slate-400">
-                  Managed strictly on the backend via server environment configuration. Custom user API keys are disabled for security.
+                  Managed strictly by server environment configuration. Browser-supplied API keys are disabled for security.
                 </p>
               </div>
             </div>
             <Badge variant={aiStatus?.configured ? 'emerald' : 'neutral'} size="sm">
-              {aiStatus?.configured ? 'Configured' : 'Unavailable'}
+              {aiStatus?.configured ? 'Ready' : 'Unavailable'}
             </Badge>
           </div>
 
@@ -209,8 +209,8 @@ export const SettingsPage: React.FC = () => {
             <Lock className="w-3.5 h-3.5 shrink-0 text-proof-emerald" />
             <span>
               {aiStatus?.configured
-                ? `Backend-managed Gemini key active (model: ${aiStatus.model || 'configured'}). Credentials are never sent to or stored by the browser.`
-                : 'Backend Gemini AI key is not currently configured. AI analysis and interview endpoints return HTTP 503 until configured on the server.'}
+                ? 'Server-managed credentials are active for deep repository analysis and interview evaluation. Keys are never sent to the browser.'
+                : 'Deep analysis is not currently configured on this server. Static analysis and code evidence remain available.'}
             </span>
           </div>
         </Card>

@@ -75,8 +75,8 @@ export const AuthPage: React.FC = () => {
       {/* Brand Header */}
       <div className="mb-8 text-center flex flex-col items-center">
         <NavLink to="/" className="flex items-center gap-2.5 mb-2">
-          <div className="w-10 h-10 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald shadow-glow">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="w-9 h-9 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
+            <ShieldCheck className="w-5 h-5" />
           </div>
           <span className="font-bold tracking-tight text-white font-mono text-xl">RepoProof AI</span>
         </NavLink>

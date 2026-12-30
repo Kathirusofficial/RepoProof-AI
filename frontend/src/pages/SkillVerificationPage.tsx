@@ -7,7 +7,7 @@ import {
   Share2,
   Download,
   Filter,
-  Sparkles,
+  FileSearch,
   ExternalLink,
   Info,
   ChevronRight,
@@ -30,10 +30,12 @@ export const SkillVerificationPage: React.FC = () => {
   );
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const categories = ['all', 'backend', 'architecture', 'devops', 'frontend', 'database'];
+  const categories = ['all', 'backend', 'security', 'architecture', 'devops', 'frontend', 'database'];
 
   const filteredSkills = activeSkills.filter((s) => {
-    const matchesCat = selectedCategory === 'all' || s.category === selectedCategory;
+    const matchesCat =
+      selectedCategory === 'all' ||
+      (s.category || '').toLowerCase() === selectedCategory.toLowerCase();
     const hasEvidence = s.evidenceList && s.evidenceList.length > 0;
     const matchesEvidence =
       evidenceFilter === 'all' ||
@@ -101,23 +103,21 @@ export const SkillVerificationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* AI Grounded Insights Callout */}
+      {/* Repository Intelligence Callout */}
       {activeAnalysis?.aiAnalysis?.status === 'completed' && (
-        <div className="p-4 rounded-xl bg-proof-indigo/10 border border-proof-indigo/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="p-4 rounded-lg bg-surface-card border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-proof-indigo shrink-0" />
-            <span className="text-slate-200">
-              <strong className="text-white">
-                {activeAnalysis.aiAnalysis.modelUsed || 'Gemini AI'} Analysis
-              </strong>{' '}
-              is attached to this repository with code-grounded observations and validated weaknesses.
+            <FileSearch className="w-4 h-4 text-proof-cyan shrink-0" />
+            <span className="text-slate-300">
+              <strong className="text-white">Repository Intelligence</strong>{' '}
+              report is attached with architectural observations and validated code findings.
             </span>
           </div>
           <NavLink
             to={`/repositories/${activeRepo?._id}/analysis`}
             className="text-proof-cyan hover:underline font-mono flex items-center gap-1 shrink-0"
           >
-            View AI Analysis <ChevronRight className="w-3.5 h-3.5" />
+            View Intelligence Report <ChevronRight className="w-3.5 h-3.5" />
           </NavLink>
         </div>
       )}
@@ -198,8 +198,8 @@ export const SkillVerificationPage: React.FC = () => {
                   onClick={() => setSelectedSkillId(skill._id)}
                   className={`p-4 rounded-lg border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-surface-elevated border-proof-emerald shadow-glow'
-                      : 'bg-surface-card border-surface-border hover:border-slate-600'
+                      ? 'bg-surface-elevated border-proof-emerald'
+                      : 'bg-surface-card border-surface-border hover:border-surface-border-light'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">

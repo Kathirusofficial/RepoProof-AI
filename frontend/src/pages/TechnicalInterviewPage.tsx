@@ -7,7 +7,7 @@ import {
   Eye,
   EyeOff,
   Code2,
-  Sparkles,
+  FileText,
   RefreshCw,
   FolderGit2,
   FileCode,
@@ -115,7 +115,7 @@ export const TechnicalInterviewPage: React.FC = () => {
         setLatestEvaluation(result.evaluation);
       }
     } catch (err: any) {
-      setInteractiveError(err.message || 'Failed to evaluate answer with Gemini AI');
+      setInteractiveError(err.message || 'Failed to evaluate answer');
     } finally {
       setIsSubmittingAnswer(false);
     }
@@ -144,7 +144,7 @@ export const TechnicalInterviewPage: React.FC = () => {
             <Terminal className="w-6 h-6 text-proof-indigo" />
             <h1 className="text-xl font-bold text-white">Code-Grounded Technical Interview</h1>
             <Badge variant="cyan" size="sm" icon={<Cpu className="w-3 h-3" />}>
-              Code-Grounded Gemini AI
+              Code-Grounded Rubric
             </Badge>
             {activeRepo && (
               <Badge variant="emerald" size="sm">
@@ -172,7 +172,7 @@ export const TechnicalInterviewPage: React.FC = () => {
             }`}
           >
             <Play className="w-3 h-3" />
-            Live AI Simulation
+            Interactive Session
           </button>
           <button
             onClick={() => setActiveTab('browse')}
@@ -202,7 +202,7 @@ export const TechnicalInterviewPage: React.FC = () => {
                 {interactiveError}
                 {interactiveError.includes('GEMINI_API_KEY') && (
                   <p className="mt-1 text-slate-400">
-                    To enable live Gemini evaluations, supply <code className="text-proof-cyan">GEMINI_API_KEY</code> in backend environment variables.
+                    Deep interview evaluation is not currently configured on the server.
                   </p>
                 )}
               </div>
@@ -212,8 +212,8 @@ export const TechnicalInterviewPage: React.FC = () => {
           {/* If No Active Session: Session Configuration & Launch Card */}
           {!activeInterviewSession && (
             <Card className="p-8 space-y-6 bg-surface-card border-surface-border text-center max-w-2xl mx-auto">
-              <div className="w-14 h-14 mx-auto rounded-xl bg-proof-indigo/10 border border-proof-indigo/30 flex items-center justify-center text-proof-indigo">
-                <Sparkles className="w-7 h-7" />
+              <div className="w-12 h-12 mx-auto rounded-lg bg-surface-elevated border border-surface-border flex items-center justify-center text-proof-emerald">
+                <Terminal className="w-6 h-6" />
               </div>
 
               <div className="space-y-2">
@@ -221,8 +221,8 @@ export const TechnicalInterviewPage: React.FC = () => {
                   Start an Interactive Technical Defense
                 </h2>
                 <p className="text-xs text-slate-400 leading-relaxed max-w-lg mx-auto">
-                  Gemini analyzes actual source files from{' '}
-                  <span className="font-mono text-slate-200">{activeRepo?.fullName}</span> to conduct a live candidate interview. Every question targets real architectural decisions, dependencies, and code lines.
+                  Analyzes actual source files from{' '}
+                  <span className="font-mono text-slate-200">{activeRepo?.fullName}</span> to conduct a structured technical interview. Every question targets real architectural decisions, dependencies, and code lines.
                 </p>
               </div>
 
@@ -266,7 +266,7 @@ export const TechnicalInterviewPage: React.FC = () => {
                   icon={<Play className="w-4 h-4" />}
                   className="w-full sm:w-auto px-8"
                 >
-                  Generate & Launch AI Interview
+                  Start Technical Interview
                 </Button>
                 <span className="text-[11px] font-mono text-slate-500">
                   4 code-grounded questions &bull; Instant multi-point rubric evaluation
@@ -359,7 +359,7 @@ export const TechnicalInterviewPage: React.FC = () => {
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-slate-500 font-mono">
-                        Evaluated by Gemini AI against repository-grounded rubrics
+                        Evaluated against repository-grounded rubrics
                       </span>
                       <Button
                         size="md"
@@ -368,7 +368,7 @@ export const TechnicalInterviewPage: React.FC = () => {
                         onClick={handleSubmitAnswer}
                         icon={<Send className="w-3.5 h-3.5" />}
                       >
-                        Submit & Evaluate with Gemini
+                        Submit for Evaluation
                       </Button>
                     </div>
                   </div>
@@ -381,7 +381,7 @@ export const TechnicalInterviewPage: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <Award className="w-5 h-5 text-proof-indigo" />
                           <h3 className="text-sm font-bold text-white font-mono">
-                            Gemini AI Evaluation Result
+                            Rubric Evaluation Result
                           </h3>
                         </div>
                         <div className="flex items-center gap-2">
@@ -425,8 +425,8 @@ export const TechnicalInterviewPage: React.FC = () => {
                       {/* Improved model answer */}
                       <div className="space-y-1.5 pt-2 border-t border-surface-border">
                         <span className="text-xs font-mono text-proof-cyan font-semibold flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5" />
-                          Staff-Level Reference Answer:
+                          <FileText className="w-3.5 h-3.5" />
+                          Reference Answer:
                         </span>
                         <p className="text-xs text-slate-300 leading-relaxed pl-5 font-mono bg-obsidian-900 p-3 rounded border border-surface-border">
                           {latestEvaluation.improvedAnswer}
@@ -706,9 +706,9 @@ export const TechnicalInterviewPage: React.FC = () => {
                     {/* Collapsible Model Answer & Rubric Section */}
                     {isRevealed && (
                       <div className="mt-4 p-4 rounded-lg bg-surface-base border border-proof-indigo/30 space-y-3 animate-in fade-in duration-200">
-                        <div className="flex items-center gap-1.5 text-xs font-mono text-proof-indigo font-semibold">
-                          <Sparkles className="w-4 h-4" />
-                          MODEL ANSWER
+                        <div className="flex items-center gap-1.5 text-xs font-mono text-proof-cyan font-semibold">
+                          <FileText className="w-4 h-4" />
+                          REFERENCE ANSWER
                         </div>
                         <p className="text-xs text-slate-200 leading-relaxed">
                           {q.modelAnswer}

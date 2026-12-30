@@ -48,11 +48,11 @@ export const Button: React.FC<ButtonProps> = ({
       {...props}
     >
       {isLoading ? (
-        <Loader2 className="w-4 h-4 animate-spin text-current" />
+        <Loader2 className="w-4 h-4 animate-spin text-current shrink-0" />
       ) : (
-        icon && <span className="inline-flex shrink-0">{icon}</span>
+        icon && <span className="inline-flex items-center shrink-0">{icon}</span>
       )}
-      <span>{children}</span>
+      <span className="inline-flex items-center gap-1.5">{children}</span>
     </button>
   );
 };
