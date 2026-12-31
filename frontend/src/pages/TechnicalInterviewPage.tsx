@@ -138,51 +138,51 @@ export const TechnicalInterviewPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-xl bg-surface-card border border-surface-border">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Terminal className="w-6 h-6 text-proof-indigo" />
-            <h1 className="text-xl font-bold text-white">Code-Grounded Technical Interview</h1>
-            <Badge variant="cyan" size="sm" icon={<Cpu className="w-3 h-3" />}>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-surface-border">
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-zinc-500">Evaluation / Assessments</div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-semibold text-white tracking-tight">Technical Assessments</h1>
+            <Badge variant="neutral" size="sm">
               Code-Grounded Rubric
             </Badge>
             {activeRepo && (
               <Badge variant="emerald" size="sm">
-                Live Repository Context
+                Active Context
               </Badge>
             )}
           </div>
-          <p className="text-xs text-slate-400">
-            Interview simulation grounded in actual AST, API routes, and code patterns in{' '}
-            <span className="font-mono text-slate-200">
+          <p className="text-xs text-zinc-400">
+            Interactive engineering interviews grounded in actual routes, architecture, and source patterns in{' '}
+            <span className="font-mono text-zinc-200">
               {activeRepo ? activeRepo.fullName : 'Active Repo'}
             </span>
-            . No generic boilerplate questions.
+            .
           </p>
         </div>
 
         {/* View Mode Switcher */}
-        <div className="flex items-center gap-2 bg-obsidian-900 p-1 rounded-lg border border-surface-border">
+        <div className="flex items-center gap-1 bg-surface-card p-1 rounded-md border border-surface-border self-start sm:self-auto shrink-0">
           <button
             onClick={() => setActiveTab('interactive')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs transition-colors whitespace-nowrap ${
               activeTab === 'interactive'
-                ? 'bg-proof-indigo text-white font-bold'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-zinc-100 text-zinc-950 font-medium'
+                : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <Play className="w-3 h-3" />
+            <Play className="w-3 h-3 shrink-0" />
             Interactive Session
           </button>
           <button
             onClick={() => setActiveTab('browse')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs transition-colors whitespace-nowrap ${
               activeTab === 'browse'
-                ? 'bg-surface-elevated text-white font-bold'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-zinc-100 text-zinc-950 font-medium'
+                : 'text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            <BookOpen className="w-3 h-3" />
+            <BookOpen className="w-3 h-3 shrink-0" />
             Question Catalog ({activeInterviews.length})
           </button>
         </div>

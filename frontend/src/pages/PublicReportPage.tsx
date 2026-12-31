@@ -122,16 +122,16 @@ export const PublicReportPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-obsidian-950 text-slate-100">
       {/* Public Top Header */}
-      <header className="h-16 border-b border-surface-border bg-surface-base/90 backdrop-blur sticky top-0 z-40 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
-            <ShieldCheck className="w-4 h-4" />
+      <header className="h-14 border-b border-surface-border bg-obsidian-950/90 backdrop-blur sticky top-0 z-40 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4 stroke-[2.2]" />
           </div>
-          <div>
-            <span className="font-bold font-mono text-white tracking-tight">RepoProof AI</span>
-            <span className="text-[10px] text-proof-emerald font-mono ml-2 px-1.5 py-0.5 rounded bg-proof-emerald/10 border border-proof-emerald/30">
-              OFFICIAL VERIFICATION
-            </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold text-white tracking-tight whitespace-nowrap">RepoProof</span>
+            <Badge variant="emerald" size="sm" className="hidden sm:inline-flex">
+              Verified Report
+            </Badge>
           </div>
         </div>
 
@@ -141,7 +141,6 @@ export const PublicReportPage: React.FC = () => {
           onClick={handleDownloadPdf}
           isLoading={isDownloadingPdf}
           icon={<Download className="w-3.5 h-3.5" />}
-          className="font-mono text-xs bg-proof-emerald hover:bg-emerald-600 text-slate-950 font-semibold"
         >
           {isDownloadingPdf ? 'Downloading PDF...' : 'Download Verified PDF'}
         </Button>

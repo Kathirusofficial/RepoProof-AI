@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, NavLink } from 'react-router-dom';
 import {
   FileText,
   Download,
@@ -239,35 +239,45 @@ export const DeveloperReportPage: React.FC = () => {
   const interview = report.assessment?.interviewPerformance;
 
   return (
-    <div className="p-4 lg:p-8 max-w-7xl mx-auto space-y-6">
+    <div className="space-y-6">
+      {/* Report History Table (when user has multiple generated reports) */}
+      {reportHistory.length > 0 && (
+        <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+          <span>
+            Viewing report <span className="font-mono text-zinc-200">{report._id}</span>
+            {reportHistory.length > 1 ? ` · ${reportHistory.length} versions recorded` : ''}
+          </span>
+          <NavLink
+            to="/dashboard"
+            className="text-zinc-400 hover:text-white transition-colors"
+          >
+            Back to Overview
+          </NavLink>
+        </div>
+      )}
       {/* Top Banner / Breadcrumb & Actions */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-surface-border">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-500 mb-1">
-            <span>RepoProof AI</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span>Developer Proof Report</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-            <span className="text-slate-300">{report.repositoryDetails?.name}</span>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-surface-border">
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-zinc-500">
+            Evaluation / Reports / <span className="text-zinc-300 font-mono">{report.repositoryDetails?.name}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold font-mono text-white tracking-tight">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-semibold text-white tracking-tight">
               Developer Proof Report
             </h1>
-            <Badge variant={report.isPublic ? 'emerald' : 'neutral'} className="font-mono text-xs">
-              {report.isPublic ? 'PUBLIC VERIFICATION' : 'PRIVATE ARTIFACT'}
+            <Badge variant={report.isPublic ? 'emerald' : 'neutral'} size="sm">
+              {report.isPublic ? 'Public Verification' : 'Private Report'}
             </Badge>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* History Selector if multiple reports exist */}
+        <div className="flex items-center gap-2 flex-wrap">
           {reportHistory.length > 1 && (
             <select
               value={report._id}
               onChange={(e) => navigate(`/reports/${e.target.value}`)}
-              className="px-3 py-1.5 text-xs font-mono rounded-md bg-surface-card border border-surface-border text-slate-300 focus:outline-none focus:border-slate-600"
+              className="px-3 py-1.5 text-xs rounded-md bg-surface-card border border-surface-border text-zinc-300 focus:outline-none focus:border-surface-border-light"
             >
               {reportHistory.map((h, idx) => (
                 <option key={h._id} value={h._id}>
@@ -282,7 +292,6 @@ export const DeveloperReportPage: React.FC = () => {
             size="sm"
             onClick={() => setShareModalOpen(true)}
             icon={<Share2 className="w-3.5 h-3.5" />}
-            className="font-mono text-xs"
           >
             Share Report
           </Button>
@@ -293,20 +302,19 @@ export const DeveloperReportPage: React.FC = () => {
             onClick={handleDownloadPdf}
             isLoading={isDownloadingPdf}
             icon={<Download className="w-3.5 h-3.5" />}
-            className="font-mono text-xs bg-proof-emerald hover:bg-emerald-600 text-slate-950 font-semibold"
           >
             {isDownloadingPdf ? 'Generating PDF...' : 'Download PDF'}
           </Button>
 
           <Button
-            variant="ghost"
+            variant="secondary"
             size="sm"
             onClick={handleGenerateReport}
             disabled={isGenerating}
-            className="font-mono text-xs text-slate-400 hover:text-white"
-            title="Re-run analysis & generate updated report"
+            isLoading={isGenerating}
+            title="Generate updated report"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isGenerating ? 'animate-spin' : ''}`} />
+            New Version
           </Button>
         </div>
       </div>
@@ -394,91 +402,91 @@ export const DeveloperReportPage: React.FC = () => {
       </Card>
 
       {/* Verification Categories - Navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-surface-border scrollbar-thin">
+      <div className="flex items-center gap-4 lg:gap-5 overflow-x-auto border-b border-surface-border scrollbar-thin text-[13px] font-sans">
         <button
           onClick={() => setActiveCategoryTab('codeVerified')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'codeVerified'
-              ? 'bg-proof-emerald/15 text-proof-emerald border border-proof-emerald/40'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Code2 className="w-3.5 h-3.5 shrink-0" />
+          <Code2 className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
           <span>Code-Verified Skills</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-proof-emerald/20 text-proof-emerald text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-zinc-300 text-[10px] tabular-nums">
             {codeVerified.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveCategoryTab('manifestDetected')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'manifestDetected'
-              ? 'bg-proof-cyan/15 text-proof-cyan border border-proof-cyan/40'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Layers className="w-3.5 h-3.5 shrink-0" />
+          <Layers className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
           <span>Manifest-Detected</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-proof-cyan/20 text-proof-cyan text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-zinc-300 text-[10px] tabular-nums">
             {manifestDetected.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveCategoryTab('aiInferred')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'aiInferred'
-              ? 'bg-surface-elevated text-white border border-surface-border-light'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <FileSearch className="w-3.5 h-3.5 shrink-0" />
+          <FileSearch className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
           <span>Project Insights</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-surface-base text-slate-300 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-zinc-300 text-[10px] tabular-nums">
             {aiInferred.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveCategoryTab('needsManualReview')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'needsManualReview'
-              ? 'bg-amber-500/15 text-amber-400 border border-amber-500/40'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
           <span>Needs Manual Review</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-zinc-300 text-[10px] tabular-nums">
             {needsManualReview.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveCategoryTab('assessment')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'assessment'
-              ? 'bg-slate-700 text-slate-100 border border-slate-600'
-              : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          <span>Assessment & Methodology</span>
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
+          <span>Assessment &amp; Methodology</span>
         </button>
 
         {interview && (
           <button
             onClick={() => setActiveCategoryTab('interview')}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
+            className={`flex items-center gap-1.5 pb-3 px-1 border-b-2 transition-colors shrink-0 whitespace-nowrap ${
               activeCategoryTab === 'interview'
-                ? 'bg-emerald-700/20 text-emerald-300 border border-emerald-500/40'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
+                ? 'border-zinc-100 text-white font-medium'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <Terminal className="w-3.5 h-3.5 shrink-0" />
+            <Terminal className="w-3.5 h-3.5 shrink-0 text-zinc-400" />
             <span>Interview Performance</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px]">
+            <span className="px-1.5 py-0.5 rounded bg-surface-elevated text-zinc-300 text-[10px] tabular-nums">
               {interview.averageScore}/100
             </span>
           </button>
@@ -488,17 +496,17 @@ export const DeveloperReportPage: React.FC = () => {
       {/* ================= TAB 1: CODE-VERIFIED SKILLS ================= */}
       {activeCategoryTab === 'codeVerified' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-bold font-mono text-white flex items-center gap-2">
-                <Code2 className="w-4 h-4 text-proof-emerald" />
-                Category 1: Code-Verified Technical Skills
+              <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                <Code2 className="w-4 h-4 text-zinc-400 shrink-0" />
+                <span>Code-Verified Technical Skills</span>
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-zinc-400 mt-0.5">
                 Each verified skill is directly anchored to an exact file path, verified line range, and verbatim code excerpt.
               </p>
             </div>
-            <Badge variant="emerald" className="font-mono text-xs">
+            <Badge variant="emerald" className="self-start sm:self-auto whitespace-nowrap">
               Strict Evidence Required
             </Badge>
           </div>

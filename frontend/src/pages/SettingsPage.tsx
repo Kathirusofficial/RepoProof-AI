@@ -131,13 +131,13 @@ export const SettingsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-          <Settings className="w-6 h-6 text-slate-400" />
-          Platform Settings
+      <div className="space-y-1 pb-5 border-b border-surface-border">
+        <div className="text-xs font-medium text-zinc-500">System / Settings</div>
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+          Settings
         </h1>
-        <p className="text-sm text-slate-400">
-          Persisted preferences backed directly by MongoDB and backend integration status.
+        <p className="text-sm text-zinc-400">
+          Manage persisted workspace preferences and inspect live service integration status.
         </p>
       </div>
 

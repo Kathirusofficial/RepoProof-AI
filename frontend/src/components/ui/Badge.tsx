@@ -17,23 +17,23 @@ export const Badge: React.FC<BadgeProps> = ({
   icon,
 }) => {
   const variants = {
-    emerald: 'bg-proof-emerald/10 text-emerald-400 border-proof-emerald/25',
-    cyan: 'bg-teal-500/10 text-teal-300 border-teal-500/25',
+    emerald: 'bg-proof-emerald/10 text-emerald-400 border-proof-emerald/20',
+    cyan: 'bg-surface-elevated text-zinc-200 border-surface-border-light',
     indigo: 'bg-surface-elevated text-zinc-200 border-surface-border-light',
-    amber: 'bg-proof-amber/10 text-amber-400 border-proof-amber/25',
-    rose: 'bg-proof-rose/10 text-rose-400 border-proof-rose/25',
+    amber: 'bg-proof-amber/10 text-amber-300 border-proof-amber/20',
+    rose: 'bg-proof-rose/10 text-rose-300 border-proof-rose/20',
     neutral: 'bg-surface-elevated text-zinc-300 border-surface-border',
   };
 
   const sizes = {
-    sm: 'text-xs px-2 py-0.5 gap-1',
+    sm: 'text-[11px] px-2 py-0.5 gap-1 font-medium',
     md: 'text-xs px-2.5 py-1 gap-1.5 font-medium',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded border font-mono tracking-tight',
+        'inline-flex items-center rounded-md border font-sans leading-none whitespace-nowrap',
         variants[variant],
         sizes[size],
         className

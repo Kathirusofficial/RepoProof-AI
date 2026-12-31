@@ -24,15 +24,15 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants = {
     primary:
-      'bg-proof-emerald text-obsidian-950 font-semibold hover:bg-emerald-400 focus:ring-proof-emerald/50 active:scale-[0.98] shadow-sm',
+      'bg-zinc-100 text-zinc-950 font-medium hover:bg-white focus:ring-zinc-300/50 active:scale-[0.99] shadow-subtle',
     secondary:
-      'bg-surface-elevated text-slate-100 hover:bg-surface-hover border border-surface-border focus:ring-slate-500 active:scale-[0.98]',
+      'bg-surface-elevated text-zinc-200 hover:bg-surface-hover border border-surface-border focus:ring-zinc-500 active:scale-[0.99]',
     outline:
-      'bg-transparent text-slate-200 border border-surface-border hover:bg-surface-elevated hover:text-white focus:ring-surface-border',
+      'bg-transparent text-zinc-300 border border-surface-border hover:bg-surface-elevated hover:text-white hover:border-surface-border-light focus:ring-surface-border',
     danger:
-      'bg-proof-rose/20 text-rose-300 border border-proof-rose/30 hover:bg-proof-rose/30 focus:ring-proof-rose/40',
+      'bg-proof-rose/10 text-rose-300 border border-proof-rose/25 hover:bg-proof-rose/20 focus:ring-proof-rose/40',
     ghost:
-      'bg-transparent text-slate-400 hover:text-slate-100 hover:bg-surface-hover focus:ring-slate-700',
+      'bg-transparent text-zinc-400 hover:text-zinc-100 hover:bg-surface-hover focus:ring-zinc-700',
   };
 
   const sizes = {
