@@ -13,14 +13,14 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const glowStyles = {
     none: '',
-    emerald: 'hover:border-proof-emerald/40 transition-colors duration-150',
-    cyan: 'hover:border-proof-cyan/40 transition-colors duration-150',
+    emerald: 'hover:border-surface-border-light transition-colors duration-150',
+    cyan: 'hover:border-surface-border-light transition-colors duration-150',
   };
 
   return (
     <div
       className={cn(
-        'bg-surface-card border border-surface-border rounded-lg p-5 transition-colors',
+        'bg-surface-card border border-surface-border rounded-lg p-5 transition-colors shadow-subtle',
         glowStyles[glow],
         className
       )}

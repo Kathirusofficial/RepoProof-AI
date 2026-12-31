@@ -75,13 +75,13 @@ export const AuthPage: React.FC = () => {
       {/* Brand Header */}
       <div className="mb-8 text-center flex flex-col items-center">
         <NavLink to="/" className="flex items-center gap-2.5 mb-2">
-          <div className="w-9 h-9 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
-            <ShieldCheck className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center">
+            <ShieldCheck className="w-4 h-4 stroke-[2.2]" />
           </div>
-          <span className="font-bold tracking-tight text-white font-mono text-xl">RepoProof AI</span>
+          <span className="font-semibold tracking-tight text-white text-xl">RepoProof</span>
         </NavLink>
-        <p className="text-xs font-mono text-slate-400">
-          SECURE DEVELOPER SKILL VERIFICATION PLATFORM
+        <p className="text-xs text-zinc-400">
+          Repository Intelligence &amp; Developer Assessment Platform
         </p>
       </div>
 
@@ -96,8 +96,8 @@ export const AuthPage: React.FC = () => {
               }}
               className={`flex-1 pb-3 text-sm font-medium text-center transition-colors border-b-2 ${
                 !isRegister
-                  ? 'border-proof-emerald text-white font-semibold'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  ? 'border-zinc-100 text-white font-semibold'
+                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
               }`}
             >
               Sign In

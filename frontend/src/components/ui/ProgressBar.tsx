@@ -20,28 +20,28 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   const colors = {
     emerald: 'bg-proof-emerald',
-    cyan: 'bg-proof-cyan',
-    indigo: 'bg-proof-indigo',
+    cyan: 'bg-zinc-200',
+    indigo: 'bg-zinc-300',
     amber: 'bg-proof-amber',
     rose: 'bg-proof-rose',
   };
 
   const heights = {
-    sm: 'h-1.5',
-    md: 'h-2.5',
+    sm: 'h-1',
+    md: 'h-2',
   };
 
   return (
     <div className={cn('w-full', className)}>
       {showLabel && (
-        <div className="flex justify-between items-center text-xs mb-1 font-mono">
-          <span className="text-slate-400">Score</span>
-          <span className="text-slate-200 font-semibold">{clamped}%</span>
+        <div className="flex justify-between items-center text-xs mb-1.5 font-sans">
+          <span className="text-zinc-400">Progress</span>
+          <span className="text-zinc-200 font-medium tabular-nums">{clamped}%</span>
         </div>
       )}
-      <div className={cn('w-full bg-surface-elevated rounded-full overflow-hidden', heights[height])}>
+      <div className={cn('w-full bg-surface-elevated rounded-full overflow-hidden border border-surface-border/50', heights[height])}>
         <div
-          className={cn('h-full transition-all duration-500 rounded-full', colors[color])}
+          className={cn('h-full transition-all duration-300 rounded-full', colors[color])}
           style={{ width: `${clamped}%` }}
         />
       </div>

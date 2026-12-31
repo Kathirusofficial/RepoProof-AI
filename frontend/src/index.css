@@ -6,8 +6,14 @@
   body {
     background-color: #09090B;
     color: #F4F4F5;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom minimal scrollbar */
@@ -17,16 +23,16 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #0F0F12;
+  background: #0C0C0E;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272D;
+  background: #27272A;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #34343C;
+  background: #3F3F46;
 }
 
 /* Code block highlight aesthetics */

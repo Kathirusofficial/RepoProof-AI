@@ -108,33 +108,35 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-xl bg-surface-card border border-surface-border">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <FolderGit2 className="w-5 h-5 text-proof-cyan" />
-            <h1 className="text-xl font-bold text-white font-mono">{activeRepo.fullName}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-surface-border">
+        <div className="space-y-1.5 min-w-0">
+          <div className="text-xs font-medium text-zinc-500">Overview / Code Intelligence</div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-semibold text-white tracking-tight truncate font-mono">
+              {activeRepo.fullName}
+            </h1>
             {hasAIAnalysis ? (
               <Badge variant="emerald" size="sm" icon={<CheckCircle2 className="w-3 h-3" />}>
                 Analysis Complete
               </Badge>
             ) : isAnalyzed ? (
               <Badge variant="emerald" size="sm">
-                Static Analysis Completed
+                Static Scan Complete
               </Badge>
             ) : (
-              <Badge variant="cyan" size="sm">
-                Imported &bull; Ready to Analyze
+              <Badge variant="neutral" size="sm">
+                Pending Analysis
               </Badge>
             )}
           </div>
-          <p className="text-xs text-slate-400">
-            Branch: <span className="font-mono text-slate-200">{activeRepo.defaultBranch}</span> &bull; Primary:{' '}
-            <span className="font-mono text-slate-200">{activeRepo.primaryLanguage || 'Unknown'}</span> &bull; Stars:{' '}
-            <span className="font-mono text-slate-200">{activeRepo.starsCount}</span>
+          <p className="text-xs text-zinc-400">
+            Branch: <span className="font-mono text-zinc-200">{activeRepo.defaultBranch}</span> &middot; Primary:{' '}
+            <span className="text-zinc-200">{activeRepo.primaryLanguage || 'Unknown'}</span> &middot; Stars:{' '}
+            <span className="text-zinc-200 tabular-nums">{activeRepo.starsCount}</span>
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <Button
             size="sm"
             variant="primary"
@@ -156,7 +158,7 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
           </Button>
 
           <NavLink to="/skills">
-            <Button size="sm" icon={<Award className="w-3.5 h-3.5" />}>
+            <Button size="sm" variant="outline" icon={<Award className="w-3.5 h-3.5" />}>
               Skills ({activeSkills.length})
             </Button>
           </NavLink>
@@ -254,64 +256,64 @@ export const RepoAnalysisDetailsPage: React.FC = () => {
       </div>
 
       {/* Tab Navigation */}
-      <div className="flex border-b border-surface-border gap-3 lg:gap-4 text-xs font-mono overflow-x-auto scrollbar-thin">
+      <div className="flex border-b border-surface-border gap-4 lg:gap-5 text-[13px] font-sans overflow-x-auto scrollbar-thin">
         <button
           onClick={() => setActiveTab('aiAnalysis')}
           className={`pb-3 px-1 transition-colors border-b-2 flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
             activeTab === 'aiAnalysis'
-              ? 'border-proof-indigo text-white font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <FileCode className="w-3.5 h-3.5 text-proof-emerald shrink-0" />
-          Repository Intelligence
+          <FileCode className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          Code Intelligence
         </button>
 
         <button
           onClick={() => setActiveTab('architecture')}
           className={`pb-3 px-1 transition-colors border-b-2 flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
             activeTab === 'architecture'
-              ? 'border-proof-emerald text-white font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Layers className="w-3.5 h-3.5 text-proof-cyan shrink-0" />
-          Architecture & Frameworks
+          <Layers className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          Architecture
         </button>
 
         <button
           onClick={() => setActiveTab('files')}
           className={`pb-3 px-1 transition-colors border-b-2 flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
             activeTab === 'files'
-              ? 'border-proof-cyan text-white font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <Folder className="w-3.5 h-3.5 text-proof-cyan shrink-0" />
-          File Explorer & APIs ({activeFiles?.files?.length || analysis?.fileTreeSummary?.totalFiles || 0})
+          <Folder className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          Files &amp; APIs ({activeFiles?.files?.length || analysis?.fileTreeSummary?.totalFiles || 0})
         </button>
 
         <button
           onClick={() => setActiveTab('weaknesses')}
           className={`pb-3 px-1 transition-colors border-b-2 flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
             activeTab === 'weaknesses'
-              ? 'border-proof-amber text-white font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <AlertTriangle className="w-3.5 h-3.5 text-proof-amber shrink-0" />
-          Weaknesses & Quality ({analysis?.weaknesses?.length || 0})
+          <AlertTriangle className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          Weaknesses ({analysis?.weaknesses?.length || 0})
         </button>
 
         <button
           onClick={() => setActiveTab('metrics')}
           className={`pb-3 px-1 transition-colors border-b-2 flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
             activeTab === 'metrics'
-              ? 'border-proof-emerald text-white font-semibold'
-              : 'border-transparent text-slate-400 hover:text-slate-200'
+              ? 'border-zinc-100 text-white font-medium'
+              : 'border-transparent text-zinc-400 hover:text-zinc-200'
           }`}
         >
-          <ShieldCheck className="w-3.5 h-3.5 text-proof-emerald shrink-0" />
+          <ShieldCheck className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
           Health Radar
         </button>
       </div>

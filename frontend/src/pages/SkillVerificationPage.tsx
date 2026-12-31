@@ -60,41 +60,37 @@ export const SkillVerificationPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-xl bg-surface-card border border-surface-border">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Award className="w-6 h-6 text-proof-emerald" />
-            <h1 className="text-xl font-bold text-white">Verified Developer Skills Report</h1>
-            <Badge variant="emerald" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-surface-border">
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium text-zinc-500">Evaluation / Verified Skills</div>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-semibold text-white tracking-tight">Verified Skills</h1>
+            <Badge variant="emerald" size="sm" icon={<ShieldCheck className="w-3 h-3" />}>
               Evidence-Grounded
             </Badge>
-            {activeRepo && (
-              <Badge variant="cyan" size="sm">
-                Live GitHub Repository
-              </Badge>
-            )}
           </div>
-          <p className="text-xs text-slate-400">
-            Repository Evidence:{' '}
-            <span className="font-mono text-slate-200">
+          <p className="text-xs text-zinc-400">
+            Repository:{' '}
+            <span className="font-mono text-zinc-200">
               {activeRepo ? activeRepo.fullName : 'No repository selected'}
             </span>{' '}
-            &bull; Code-verified skills are separated from manifest-detected dependencies.
+            &middot; Code-verified skills remain strictly separated from manifest-detected dependencies.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             size="sm"
-            variant="secondary"
+            variant="outline"
             onClick={handleShare}
             icon={<Share2 className="w-3.5 h-3.5" />}
           >
-            {copiedLink ? 'Link Copied!' : 'Share Proof'}
+            {copiedLink ? 'Link Copied' : 'Share Proof'}
           </Button>
 
           <Button
             size="sm"
+            variant="primary"
             icon={<Download className="w-3.5 h-3.5" />}
             onClick={() => window.print()}
           >
@@ -123,18 +119,19 @@ export const SkillVerificationPage: React.FC = () => {
       )}
 
       {/* Filter Bar: Category & Evidence Level */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        {/* Category Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <Filter className="w-4 h-4 text-slate-500 shrink-0" />
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        {/* Category Filter Pills (all visible without clipping) */}
+        <div className="flex items-center flex-wrap gap-1.5">
+          <Filter className="w-3.5 h-3.5 text-zinc-500 shrink-0 mr-0.5" />
           {categories.map((cat) => (
             <button
               key={cat}
+              type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-md text-xs font-mono transition-colors capitalize shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-xs font-sans transition-colors capitalize whitespace-nowrap border ${
                 selectedCategory === cat
-                  ? 'bg-proof-emerald text-obsidian-950 font-bold'
-                  : 'bg-surface-elevated text-slate-300 hover:bg-surface-hover'
+                  ? 'bg-zinc-100 text-zinc-950 font-medium border-zinc-100'
+                  : 'bg-surface-elevated text-zinc-400 border-surface-border hover:text-zinc-100 hover:bg-surface-hover'
               }`}
             >
               {cat}
@@ -143,34 +140,37 @@ export const SkillVerificationPage: React.FC = () => {
         </div>
 
         {/* Verification Status Filter */}
-        <div className="flex items-center gap-2 text-xs font-mono shrink-0">
+        <div className="flex items-center flex-wrap gap-1 bg-surface-card border border-surface-border p-0.5 rounded-md text-xs font-sans shrink-0 self-start xl:self-auto">
           <button
+            type="button"
             onClick={() => setEvidenceFilter('all')}
-            className={`px-2.5 py-1 rounded transition-colors ${
+            className={`px-2.5 py-1 rounded transition-colors whitespace-nowrap tabular-nums ${
               evidenceFilter === 'all'
-                ? 'bg-surface-elevated text-white font-bold border border-surface-border'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-elevated text-white font-medium'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
             All Skills ({activeSkills.length})
           </button>
           <button
+            type="button"
             onClick={() => setEvidenceFilter('verified')}
-            className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 ${
+            className={`px-2.5 py-1 rounded transition-colors flex items-center gap-1.5 whitespace-nowrap tabular-nums ${
               evidenceFilter === 'verified'
-                ? 'bg-proof-emerald/20 text-proof-emerald font-bold border border-proof-emerald/30'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-proof-emerald/15 text-emerald-400 font-medium'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
-            <CheckCircle2 className="w-3 h-3" />
+            <CheckCircle2 className="w-3 h-3 shrink-0" />
             Code-Verified ({codeVerifiedCount})
           </button>
           <button
+            type="button"
             onClick={() => setEvidenceFilter('manifest')}
-            className={`px-2.5 py-1 rounded transition-colors ${
+            className={`px-2.5 py-1 rounded transition-colors whitespace-nowrap tabular-nums ${
               evidenceFilter === 'manifest'
-                ? 'bg-surface-elevated text-slate-200 font-bold border border-surface-border'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-elevated text-zinc-100 font-medium'
+                : 'text-zinc-400 hover:text-zinc-200'
             }`}
           >
             Manifest-Detected ({activeSkills.length - codeVerifiedCount})

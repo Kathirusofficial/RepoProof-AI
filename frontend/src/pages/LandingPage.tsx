@@ -20,25 +20,22 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-obsidian-950 text-slate-100 flex flex-col selection:bg-proof-emerald/20 selection:text-proof-emerald">
       {/* Navigation Header */}
-      <nav className="border-b border-surface-border bg-surface-base/80 backdrop-blur sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
-            <ShieldCheck className="w-4 h-4" />
+      <nav className="border-b border-surface-border bg-obsidian-950/90 backdrop-blur sticky top-0 z-50 px-6 py-3.5 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-4 h-4 stroke-[2.2]" />
           </div>
-          <div className="flex flex-col">
-            <span className="font-bold tracking-tight text-white font-mono text-base">RepoProof AI</span>
-            <span className="text-[10px] text-slate-500 font-mono tracking-wider">ENGINEERING SKILL VERIFICATION</span>
-          </div>
+          <span className="font-semibold tracking-tight text-white text-base whitespace-nowrap">RepoProof</span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 shrink-0">
           <NavLink to="/login">
-            <Button variant="secondary" size="sm">
+            <Button variant="outline" size="sm" className="whitespace-nowrap">
               Sign In
             </Button>
           </NavLink>
           <NavLink to="/login?tab=register">
-            <Button size="sm">
+            <Button variant="primary" size="sm" className="whitespace-nowrap">
               Get Started
             </Button>
           </NavLink>
@@ -47,40 +44,37 @@ export const LandingPage: React.FC = () => {
 
       {/* Hero Section */}
       <section className="relative px-6 pt-20 pb-16 max-w-6xl mx-auto text-center space-y-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-xs font-mono text-slate-300">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-card border border-surface-border text-xs text-zinc-300">
           <GitBranch className="w-3.5 h-3.5 text-proof-emerald" />
-          <span>Read-Only GitHub Repository Analysis & Code Verification</span>
+          <span>Repository Intelligence &amp; Developer Assessment Platform</span>
         </div>
 
-        <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight text-white max-w-4xl mx-auto leading-tight">
           Verify Developer Skills Through{' '}
-          <span className="text-proof-emerald">
-            Real Source Code
-          </span>
-          , Not Resumes.
+          <span className="text-zinc-300">Real Source Code</span>, Not Resumes.
         </h1>
 
-        <p className="text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
-          RepoProof AI inspects actual GitHub repositories, cross-examining implementation logic,
+        <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
+          RepoProof inspects actual GitHub repositories, cross-examining implementation logic,
           software architecture, and test patterns to produce evidence-backed verification reports with exact line citations.
         </p>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
           <NavLink to="/login?tab=register">
-            <Button size="lg" icon={<ArrowRight className="w-5 h-5" />}>
-              Create Account & Analyze a Repo
+            <Button size="lg" variant="primary" icon={<ArrowRight className="w-4 h-4" />}>
+              Create Account &amp; Analyze a Repo
             </Button>
           </NavLink>
           <NavLink to="/login">
-            <Button size="lg" variant="secondary" icon={<Github className="w-5 h-5" />}>
-              Sign In to Dashboard
+            <Button size="lg" variant="outline" icon={<Github className="w-4 h-4" />}>
+              Sign In to Console
             </Button>
           </NavLink>
         </div>
 
         {/* Verification Guarantee Pill */}
-        <div className="pt-6 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-400 font-mono">
+        <div className="pt-6 flex flex-wrap items-center justify-center gap-6 text-xs text-zinc-400">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-proof-emerald" />
             <span>Zero Fabricated Evidence</span>
