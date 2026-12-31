@@ -47,7 +47,6 @@ const ReportSchema: Schema = new Schema(
       type: Number,
       min: 0,
       max: 100,
-      default: 85,
     },
     developerProfile: {
       name: { type: String, required: true },

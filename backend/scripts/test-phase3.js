@@ -5,39 +5,27 @@
  */
 
 const http = require('http');
-const path = require('path');
-const jwt = require('jsonwebtoken');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
 const PORT = 5000;
 const BASE_PATH = '/api/v1';
-const JWT_SECRET = process.env.JWT_SECRET || 'repoproof-super-secure-production-jwt-secret-key-32chars';
 
-// Generate valid auth token
-const authToken = jwt.sign(
-  {
-    userId: 'demo-user-id-001',
-    email: 'developer@repoproof.ai',
-    role: 'developer',
-  },
-  JWT_SECRET,
-  { expiresIn: '1d' }
-);
+// Set dynamically via real POST /auth/register inside runTests()
+let authToken = '';
 
 function request(method, path, body = null, headers = {}) {
   return new Promise((resolve, reject) => {
     const fullPath = BASE_PATH + (path.startsWith('/') ? path : '/' + path);
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      ...headers,
+    };
     const options = {
       method,
       hostname: 'localhost',
       port: PORT,
       path: fullPath,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authToken}`,
-        'x-demo-user': 'true',
-        ...headers,
-      },
+      headers: reqHeaders,
     };
 
     const req = http.request(options, (res) => {
@@ -92,6 +80,19 @@ async function runTests() {
   let targetRepoFullName = null;
 
   try {
+    // -------------------------------------------------------------------------
+    // AUTH: Register real ephemeral user (no forged demo JWT / header)
+    // -------------------------------------------------------------------------
+    const regRes = await request('POST', '/auth/register', {
+      name: 'Phase 3 Tester',
+      email: `phase3.${Date.now()}@repoproof.test`,
+      password: 'StrongTestPassword123!',
+    });
+    authToken = regRes.data?.data?.token || '';
+    if (!authToken) {
+      throw new Error(`Failed to register test user: ${JSON.stringify(regRes.data)}`);
+    }
+
     // -------------------------------------------------------------------------
     // TEST 1: Backend Health & System Status Check
     // -------------------------------------------------------------------------

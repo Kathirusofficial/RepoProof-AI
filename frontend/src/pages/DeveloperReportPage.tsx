@@ -8,7 +8,7 @@ import {
   Check,
   ExternalLink,
   ShieldCheck,
-  Sparkles,
+  FileSearch,
   Layers,
   AlertTriangle,
   Code2,
@@ -187,8 +187,8 @@ export const DeveloperReportPage: React.FC = () => {
   if (!report) {
     return (
       <div className="p-8 max-w-4xl mx-auto text-center space-y-6">
-        <div className="w-16 h-16 rounded-2xl bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald mx-auto shadow-glow">
-          <FileText className="w-8 h-8" />
+        <div className="w-14 h-14 rounded-lg bg-surface-elevated border border-surface-border flex items-center justify-center text-proof-emerald mx-auto">
+          <FileText className="w-7 h-7" />
         </div>
         <div>
           <h2 className="text-2xl font-bold font-mono text-white">Developer Proof Report</h2>
@@ -213,20 +213,12 @@ export const DeveloperReportPage: React.FC = () => {
           <Button
             variant="primary"
             onClick={handleGenerateReport}
-            disabled={!activeRepo || isGenerating}
+            disabled={!activeRepo}
+            isLoading={isGenerating}
+            icon={<FileText className="w-4 h-4" />}
             className="px-6 py-3 text-sm font-mono"
           >
-            {isGenerating ? (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                Compiling Evidentiary Report...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Generate Developer Proof Report
-              </>
-            )}
+            {isGenerating ? 'Compiling Evidentiary Report...' : 'Generate Developer Proof Report'}
           </Button>
         </div>
 
@@ -289,9 +281,9 @@ export const DeveloperReportPage: React.FC = () => {
             variant="outline"
             size="sm"
             onClick={() => setShareModalOpen(true)}
+            icon={<Share2 className="w-3.5 h-3.5" />}
             className="font-mono text-xs"
           >
-            <Share2 className="w-3.5 h-3.5 mr-1.5" />
             Share Report
           </Button>
 
@@ -299,20 +291,11 @@ export const DeveloperReportPage: React.FC = () => {
             variant="primary"
             size="sm"
             onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf}
+            isLoading={isDownloadingPdf}
+            icon={<Download className="w-3.5 h-3.5" />}
             className="font-mono text-xs bg-proof-emerald hover:bg-emerald-600 text-slate-950 font-semibold"
           >
-            {isDownloadingPdf ? (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-                Generating PDF...
-              </>
-            ) : (
-              <>
-                <Download className="w-3.5 h-3.5 mr-1.5" />
-                Download PDF
-              </>
-            )}
+            {isDownloadingPdf ? 'Generating PDF...' : 'Download PDF'}
           </Button>
 
           <Button
@@ -401,7 +384,7 @@ export const DeveloperReportPage: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center gap-2 mt-3 pt-3 border-t border-surface-border/50">
-              <span className="w-2 h-2 rounded-full bg-proof-emerald animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-proof-emerald" />
               <span className="text-[11px] font-mono text-proof-emerald">
                 {codeVerified.length} Code-Verified Skills Grounded in Source
               </span>
@@ -411,16 +394,16 @@ export const DeveloperReportPage: React.FC = () => {
       </Card>
 
       {/* Verification Categories - Navigation Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-surface-border scrollbar-thin">
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 border-b border-surface-border scrollbar-thin">
         <button
           onClick={() => setActiveCategoryTab('codeVerified')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'codeVerified'
               ? 'bg-proof-emerald/15 text-proof-emerald border border-proof-emerald/40'
               : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
           }`}
         >
-          <Code2 className="w-3.5 h-3.5" />
+          <Code2 className="w-3.5 h-3.5 shrink-0" />
           <span>Code-Verified Skills</span>
           <span className="px-1.5 py-0.2 rounded-full bg-proof-emerald/20 text-proof-emerald text-[10px]">
             {codeVerified.length}
@@ -429,13 +412,13 @@ export const DeveloperReportPage: React.FC = () => {
 
         <button
           onClick={() => setActiveCategoryTab('manifestDetected')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'manifestDetected'
               ? 'bg-proof-cyan/15 text-proof-cyan border border-proof-cyan/40'
               : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
           }`}
         >
-          <Layers className="w-3.5 h-3.5" />
+          <Layers className="w-3.5 h-3.5 shrink-0" />
           <span>Manifest-Detected</span>
           <span className="px-1.5 py-0.2 rounded-full bg-proof-cyan/20 text-proof-cyan text-[10px]">
             {manifestDetected.length}
@@ -444,28 +427,28 @@ export const DeveloperReportPage: React.FC = () => {
 
         <button
           onClick={() => setActiveCategoryTab('aiInferred')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'aiInferred'
-              ? 'bg-purple-500/15 text-purple-400 border border-purple-500/40'
+              ? 'bg-surface-elevated text-white border border-surface-border-light'
               : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>AI-Inferred Insights</span>
-          <span className="px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-400 text-[10px]">
+          <FileSearch className="w-3.5 h-3.5 shrink-0" />
+          <span>Project Insights</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-surface-base text-slate-300 text-[10px]">
             {aiInferred.length}
           </span>
         </button>
 
         <button
           onClick={() => setActiveCategoryTab('needsManualReview')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'needsManualReview'
               ? 'bg-amber-500/15 text-amber-400 border border-amber-500/40'
               : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
           }`}
         >
-          <AlertTriangle className="w-3.5 h-3.5" />
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
           <span>Needs Manual Review</span>
           <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-400 text-[10px]">
             {needsManualReview.length}
@@ -474,26 +457,26 @@ export const DeveloperReportPage: React.FC = () => {
 
         <button
           onClick={() => setActiveCategoryTab('assessment')}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
             activeCategoryTab === 'assessment'
               ? 'bg-slate-700 text-slate-100 border border-slate-600'
               : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
           }`}
         >
-          <ShieldCheck className="w-3.5 h-3.5" />
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           <span>Assessment & Methodology</span>
         </button>
 
         {interview && (
           <button
             onClick={() => setActiveCategoryTab('interview')}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 ${
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-mono text-xs transition-colors shrink-0 whitespace-nowrap ${
               activeCategoryTab === 'interview'
                 ? 'bg-emerald-700/20 text-emerald-300 border border-emerald-500/40'
                 : 'text-slate-400 hover:text-slate-200 hover:bg-surface-elevated'
             }`}
           >
-            <Terminal className="w-3.5 h-3.5" />
+            <Terminal className="w-3.5 h-3.5 shrink-0" />
             <span>Interview Performance</span>
             <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px]">
               {interview.averageScore}/100
@@ -629,16 +612,16 @@ export const DeveloperReportPage: React.FC = () => {
         </div>
       )}
 
-      {/* ================= TAB 3: AI-INFERRED ================= */}
+      {/* ================= TAB 3: PROJECT INSIGHTS ================= */}
       {activeCategoryTab === 'aiInferred' && (
         <div className="space-y-4">
           <div>
             <h2 className="text-base font-bold font-mono text-white flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              Category 3: AI-Inferred Architectural Insights
+              <FileSearch className="w-4 h-4 text-proof-cyan" />
+              Category 3: Architectural Insights
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              High-level observations inferred by Google Gemini based on repository structure and code context.
+              High-level architectural observations derived from repository structure and inspected source context.
             </p>
           </div>
 
@@ -647,8 +630,8 @@ export const DeveloperReportPage: React.FC = () => {
               <Card key={idx} className="p-5 bg-surface-card border-surface-border space-y-2">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-white text-sm font-mono">{ai.title}</h4>
-                  <Badge variant="indigo" className="text-[10px] font-mono">
-                    Model: {ai.source}
+                  <Badge variant="neutral" className="text-[10px] font-mono">
+                    Project Insights
                   </Badge>
                 </div>
                 <p className="text-xs text-slate-300 leading-relaxed font-sans">{ai.description}</p>
@@ -699,7 +682,7 @@ export const DeveloperReportPage: React.FC = () => {
                       <span className="text-slate-500">Location:</span> {item.location?.filePath || 'General'}:{item.location?.lineStart || 1}–{item.location?.lineEnd || 1}
                     </div>
                     <div className="text-slate-300">
-                      <span className="text-slate-500">Why It Matters:</span> {item.whyItMatters}
+                      <span className="text-slate-500">Why It Matters:</span> {item.whyItMatters || item.description}
                     </div>
                     <div className="text-proof-emerald font-semibold pt-1">
                       <span className="text-slate-500">Recommendation:</span> {item.recommendation}
@@ -897,9 +880,9 @@ export const DeveloperReportPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   onClick={handleCopyShareLink}
+                  icon={copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   className="shrink-0 font-mono text-xs"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 mr-1" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
                   {copiedLink ? 'Copied' : 'Copy'}
                 </Button>
               </div>

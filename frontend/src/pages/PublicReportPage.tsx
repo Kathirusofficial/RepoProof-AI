@@ -6,7 +6,7 @@ import {
   ExternalLink,
   Code2,
   Layers,
-  Sparkles,
+  FileSearch,
   AlertTriangle,
   FolderGit2,
   Calendar,
@@ -124,8 +124,8 @@ export const PublicReportPage: React.FC = () => {
       {/* Public Top Header */}
       <header className="h-16 border-b border-surface-border bg-surface-base/90 backdrop-blur sticky top-0 z-40 px-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald shadow-glow">
-            <ShieldCheck className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
+            <ShieldCheck className="w-4 h-4" />
           </div>
           <div>
             <span className="font-bold font-mono text-white tracking-tight">RepoProof AI</span>
@@ -139,20 +139,11 @@ export const PublicReportPage: React.FC = () => {
           variant="primary"
           size="sm"
           onClick={handleDownloadPdf}
-          disabled={isDownloadingPdf}
+          isLoading={isDownloadingPdf}
+          icon={<Download className="w-3.5 h-3.5" />}
           className="font-mono text-xs bg-proof-emerald hover:bg-emerald-600 text-slate-950 font-semibold"
         >
-          {isDownloadingPdf ? (
-            <>
-              <RefreshCw className="w-3.5 h-3.5 mr-1.5 animate-spin" />
-              Downloading PDF...
-            </>
-          ) : (
-            <>
-              <Download className="w-3.5 h-3.5 mr-1.5" />
-              Download Verified PDF
-            </>
-          )}
+          {isDownloadingPdf ? 'Downloading PDF...' : 'Download Verified PDF'}
         </Button>
       </header>
 
@@ -323,11 +314,11 @@ export const PublicReportPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* AI Insights */}
+          {/* Project Insights */}
           <Card className="p-5 bg-surface-card border-surface-border space-y-3">
             <h4 className="font-bold text-white text-sm font-mono flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-purple-400" />
-              Architecture & Insights (Gemini)
+              <FileSearch className="w-4 h-4 text-proof-cyan" />
+              Project Insights
             </h4>
             <div className="space-y-2.5">
               {aiInferred.slice(0, 3).map((ai, idx) => (
@@ -393,7 +384,7 @@ export const PublicReportPage: React.FC = () => {
 
         {/* Public Footer */}
         <div className="pt-8 pb-12 text-center text-xs font-mono text-slate-500 space-y-1">
-          <div>Verified by RepoProof AI Engine • Powered by Google Gemini & GitHub API</div>
+          <div>Verified by RepoProof AI &bull; Evidence-Backed Engineering Assessment</div>
           <div>All code snippets and line numbers correspond strictly to repository source artifacts.</div>
         </div>
       </main>

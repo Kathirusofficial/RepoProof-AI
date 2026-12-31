@@ -8,20 +8,23 @@ const http = require('http');
 
 const BASE_URL = 'http://localhost:5000/api/v1';
 
+let authToken = '';
+
 // Helper for making HTTP requests
 function request(method, path, body = null, headers = {}) {
   return new Promise((resolve, reject) => {
     const fullPath = '/api/v1' + (path.startsWith('/') ? path : '/' + path);
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      ...headers,
+    };
     const options = {
       method,
       hostname: 'localhost',
       port: 5000,
       path: fullPath,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-demo-user': 'true',
-        ...headers,
-      },
+      headers: reqHeaders,
     };
 
     const req = http.request(options, (res) => {
@@ -65,6 +68,18 @@ function recordTest(testName, passed, details = {}) {
 
 async function runTestSuite() {
   console.log('=== Starting RepoProof AI Phase 2 Integration Tests ===\n');
+
+  // Register real ephemeral test user (no demo header auth)
+  const regRes = await request('POST', '/auth/register', {
+    name: 'Phase 2 Tester',
+    email: `phase2.${Date.now()}@repoproof.test`,
+    password: 'StrongTestPassword123!',
+  });
+  authToken = regRes.data?.data?.token || '';
+  if (!authToken) {
+    console.error('[FAIL] Could not register test user for Phase 2 suite:', regRes.data);
+    process.exit(1);
+  }
 
   // Test 1: Health Check & System Status
   try {

@@ -7,15 +7,14 @@ import {
   Star,
   GitFork,
   ExternalLink,
-  ShieldCheck,
-  Cpu,
-  Sparkles,
+  FileSearch,
+  ArrowRight,
   Filter,
   CheckCircle2,
   Clock,
   Layers,
-  FileCode,
   AlertCircle,
+  Trash2,
 } from 'lucide-react';
 import { useRepo } from '../context/RepoContext';
 import { Button } from '../components/ui/Button';
@@ -28,19 +27,23 @@ import { EmptyState } from '../components/ui/EmptyState';
 export const RepoExplorerPage: React.FC = () => {
   const {
     repositories,
+    reposError,
     importRepository,
+    deleteRepository,
     selectRepository,
     triggerAnalysis,
     isAnalyzing,
   } = useRepo();
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
-  const [sourceFilter, setSourceFilter] = useState<'all' | 'live' | 'demo'>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newRepoInput, setNewRepoInput] = useState('');
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
   const [analyzingRepoId, setAnalyzingRepoId] = useState<string | null>(null);
+  const [deletingRepoId, setDeletingRepoId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const handleImport = async (e: React.FormEvent) => {
@@ -53,7 +56,6 @@ export const RepoExplorerPage: React.FC = () => {
       const imported = await importRepository(newRepoInput.trim());
       setIsModalOpen(false);
       setNewRepoInput('');
-      selectRepository(imported._id);
       navigate(`/repositories/${imported._id}/analysis`);
     } catch (err: any) {
       setError(err.message || 'Failed to import repository');
@@ -63,22 +65,38 @@ export const RepoExplorerPage: React.FC = () => {
   };
 
   const handleRunAnalysis = async (repoId: string) => {
+    setPageError(null);
     setAnalyzingRepoId(repoId);
     try {
       await triggerAnalysis(repoId);
-      selectRepository(repoId);
+      await selectRepository(repoId);
       navigate(`/repositories/${repoId}/analysis`);
     } catch (err: any) {
-      setError(err.message || 'Analysis failed');
+      setPageError(err.message || 'Static analysis failed');
     } finally {
       setAnalyzingRepoId(null);
     }
   };
 
-  const languages = ['all', ...Array.from(new Set(repositories.map((r) => r.primaryLanguage).filter(Boolean)))];
+  const handleDelete = async (repoId: string, fullName: string) => {
+    if (!window.confirm(`Remove "${fullName}" and its associated analyses/skills?`)) {
+      return;
+    }
+    setPageError(null);
+    setDeletingRepoId(repoId);
+    try {
+      await deleteRepository(repoId);
+    } catch (err: any) {
+      setPageError(err.message || 'Failed to delete repository');
+    } finally {
+      setDeletingRepoId(null);
+    }
+  };
 
-  const liveCount = repositories.filter((r) => !r.isDemo).length;
-  const demoCount = repositories.filter((r) => r.isDemo).length;
+  const languages = [
+    'all',
+    ...Array.from(new Set(repositories.map((r) => r.primaryLanguage).filter(Boolean))),
+  ];
 
   const filteredRepos = repositories.filter((repo) => {
     const matchesSearch =
@@ -86,11 +104,7 @@ export const RepoExplorerPage: React.FC = () => {
       (repo.description && repo.description.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesLang =
       selectedLanguage === 'all' || repo.primaryLanguage === selectedLanguage;
-    const matchesSource =
-      sourceFilter === 'all' ||
-      (sourceFilter === 'live' && !repo.isDemo) ||
-      (sourceFilter === 'demo' && repo.isDemo);
-    return matchesSearch && matchesLang && matchesSource;
+    return matchesSearch && matchesLang;
   });
 
   return (
@@ -103,7 +117,7 @@ export const RepoExplorerPage: React.FC = () => {
             GitHub Repository Explorer
           </h1>
           <p className="text-sm text-slate-400">
-            Import live public GitHub repositories, inspect directory trees, and execute zero-hallucination code intelligence.
+            Import real public GitHub repositories, inspect directory trees, and run evidence-backed static analysis.
           </p>
         </div>
 
@@ -119,95 +133,66 @@ export const RepoExplorerPage: React.FC = () => {
         </Button>
       </div>
 
-      {/* Filter and Source Tabs Bar */}
-      <div className="space-y-3">
-        {/* Source Filter Tabs */}
-        <div className="flex items-center gap-2 border-b border-surface-border pb-2 text-xs font-mono">
-          <button
-            onClick={() => setSourceFilter('all')}
-            className={`px-3 py-1.5 rounded-t-md transition-colors flex items-center gap-2 ${
-              sourceFilter === 'all'
-                ? 'bg-surface-elevated text-white font-bold border-b-2 border-proof-emerald'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            All Repositories ({repositories.length})
-          </button>
-          <button
-            onClick={() => setSourceFilter('live')}
-            className={`px-3 py-1.5 rounded-t-md transition-colors flex items-center gap-2 ${
-              sourceFilter === 'live'
-                ? 'bg-surface-elevated text-proof-emerald font-bold border-b-2 border-proof-emerald'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-proof-emerald" />
-            Live GitHub Repos ({liveCount})
-          </button>
-          <button
-            onClick={() => setSourceFilter('demo')}
-            className={`px-3 py-1.5 rounded-t-md transition-colors flex items-center gap-2 ${
-              sourceFilter === 'demo'
-                ? 'bg-surface-elevated text-amber-400 font-bold border-b-2 border-amber-400'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            Demo Baseline ({demoCount})
-          </button>
+      {(reposError || pageError) && (
+        <div className="p-3 rounded-lg bg-proof-rose/10 border border-proof-rose/30 flex items-start gap-2 text-xs font-mono text-rose-300">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-proof-rose" />
+          <span>{pageError || reposError}</span>
         </div>
+      )}
 
-        {/* Filter and Search Bar */}
-        <Card className="p-4 bg-surface-card border-surface-border">
-          <div className="flex flex-col md:flex-row items-center gap-3">
-            <div className="relative flex-1 w-full">
-              <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Filter repositories by name or description..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-obsidian-900 border border-surface-border rounded-md text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-proof-emerald font-mono transition-colors"
-              />
-            </div>
-
-            <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
-              <Filter className="w-4 h-4 text-slate-500 shrink-0" />
-              {languages.map((lang) => (
-                <button
-                  key={lang}
-                  onClick={() => setSelectedLanguage(lang)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-mono transition-colors capitalize shrink-0 ${
-                    selectedLanguage === lang
-                      ? 'bg-proof-emerald text-obsidian-950 font-bold'
-                      : 'bg-surface-elevated text-slate-300 hover:bg-surface-hover'
-                  }`}
-                >
-                  {lang}
-                </button>
-              ))}
-            </div>
+      {/* Search & Language Filter Bar */}
+      <Card className="p-4 bg-surface-card border-surface-border">
+        <div className="flex flex-col md:flex-row items-center gap-3">
+          <div className="relative flex-1 w-full">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Filter imported repositories by name or description..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-obsidian-900 border border-surface-border rounded-md text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-proof-emerald font-mono transition-colors"
+            />
           </div>
-        </Card>
-      </div>
+
+          <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto">
+            <Filter className="w-4 h-4 text-slate-500 shrink-0" />
+            {languages.map((lang) => (
+              <button
+                key={lang}
+                onClick={() => setSelectedLanguage(lang)}
+                className={`px-3 py-1.5 rounded-md text-xs font-mono transition-colors capitalize shrink-0 ${
+                  selectedLanguage === lang
+                    ? 'bg-proof-emerald text-obsidian-950 font-bold'
+                    : 'bg-surface-elevated text-slate-300 hover:bg-surface-hover'
+                }`}
+              >
+                {lang}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Card>
 
       {/* Repository Cards Grid */}
       {filteredRepos.length === 0 ? (
         <EmptyState
-          title="No Matching Repositories"
+          title={repositories.length === 0 ? 'No Repositories Imported Yet' : 'No Matching Repositories'}
           description={
-            sourceFilter === 'live' && liveCount === 0
-              ? 'No live GitHub repositories have been imported yet. Import any public repository from GitHub to begin.'
-              : "We couldn't find any repositories matching your filter criteria. Try importing a new repository or clearing filters."
+            repositories.length === 0
+              ? 'Import any public GitHub repository to begin static intelligence analysis and code-grounded skill verification.'
+              : 'No repositories match your current search or language filter.'
           }
-          actionLabel="Import New Repository"
-          onAction={() => setIsModalOpen(true)}
+          actionLabel="Import Repository"
+          onAction={() => {
+            setError(null);
+            setIsModalOpen(true);
+          }}
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredRepos.map((repo) => {
             const isCurrentlyAnalyzing = isAnalyzing && analyzingRepoId === repo._id;
-            const hasAnalysis = repo.analysisStatus === 'completed' || repo.isDemo;
+            const hasAnalysis = repo.analysisStatus === 'completed';
 
             return (
               <Card
@@ -224,30 +209,23 @@ export const RepoExplorerPage: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <Badge variant="neutral" size="sm">
-                        {repo.primaryLanguage || 'Code'}
+                        {repo.primaryLanguage || 'Unknown'}
                       </Badge>
-                      {repo.isDemo ? (
-                        <Badge variant="amber" size="sm">
-                          Demo
-                        </Badge>
-                      ) : (
-                        <Badge variant="emerald" size="sm">
-                          Live GitHub
-                        </Badge>
-                      )}
+                      <Badge variant="emerald" size="sm">
+                        GitHub
+                      </Badge>
                     </div>
                   </div>
 
                   <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                    {repo.description || 'No description provided for this repository.'}
+                    {repo.description || 'No description provided on GitHub.'}
                   </p>
 
-                  {/* Status Indicator */}
                   <div className="flex items-center gap-2 text-xs font-mono pt-1">
                     {hasAnalysis ? (
                       <span className="text-proof-emerald flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        Intelligence Verified
+                        Static Scan Complete
                       </span>
                     ) : (
                       <span className="text-slate-400 flex items-center gap-1">
@@ -259,7 +237,6 @@ export const RepoExplorerPage: React.FC = () => {
                     <span className="text-slate-400">Branch: {repo.defaultBranch}</span>
                   </div>
 
-                  {/* Tech Stack Distribution */}
                   {repo.languages && repo.languages.length > 0 && (
                     <div className="pt-2 flex flex-wrap gap-1.5">
                       {repo.languages.slice(0, 4).map((l) => (
@@ -275,7 +252,7 @@ export const RepoExplorerPage: React.FC = () => {
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="pt-4 border-t border-surface-border flex items-center justify-between">
+                <div className="pt-4 border-t border-surface-border flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3 text-xs font-mono text-slate-400">
                     <span className="flex items-center gap-1">
                       <Star className="w-3.5 h-3.5 text-amber-400" />
@@ -294,6 +271,15 @@ export const RepoExplorerPage: React.FC = () => {
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(repo._id, repo.fullName)}
+                      disabled={deletingRepoId === repo._id}
+                      className="hover:text-proof-rose transition-colors p-1 disabled:opacity-50"
+                      title="Delete Repository"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -314,7 +300,7 @@ export const RepoExplorerPage: React.FC = () => {
                       variant="primary"
                       isLoading={isCurrentlyAnalyzing}
                       onClick={() => handleRunAnalysis(repo._id)}
-                      icon={<Sparkles className="w-3.5 h-3.5" />}
+                      icon={<FileSearch className="w-3.5 h-3.5" />}
                     >
                       {hasAnalysis ? 'Re-Analyze' : 'Analyze'}
                     </Button>
@@ -335,7 +321,7 @@ export const RepoExplorerPage: React.FC = () => {
         <form onSubmit={handleImport} className="space-y-4">
           <div className="space-y-2 text-xs text-slate-400 leading-relaxed">
             <p>
-              Enter a public GitHub repository path or URL. The static intelligence engine will validate the owner and name, fetch repository metadata, and inspect project architecture.
+              Enter a public GitHub repository path or URL. Metadata, languages, and source files are fetched read-only via the GitHub REST API.
             </p>
             <div className="p-3 rounded-lg bg-surface-base border border-surface-border space-y-1 font-mono text-[11px] text-slate-300">
               <div className="text-slate-400 font-semibold uppercase">Accepted formats:</div>
@@ -375,9 +361,9 @@ export const RepoExplorerPage: React.FC = () => {
             <Button
               type="submit"
               isLoading={importing}
-              icon={<Sparkles className="w-4 h-4" />}
+              icon={<ArrowRight className="w-4 h-4" />}
             >
-              {importing ? 'Connecting to GitHub...' : 'Import & Inspect'}
+              {importing ? 'Fetching from GitHub...' : 'Import Repository'}
             </Button>
           </div>
         </form>

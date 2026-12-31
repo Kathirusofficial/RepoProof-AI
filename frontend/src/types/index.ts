@@ -6,13 +6,11 @@ export interface User {
   githubUsername?: string;
   avatarUrl?: string;
   bio?: string;
-  isDemo?: boolean;
-  authMethod?: 'simulated-demo' | 'jwt-credentials';
+  createdAt?: string;
   settings?: {
     theme: 'dark' | 'light';
     emailNotifications: boolean;
     publicProfile: boolean;
-    hasCustomApiKey?: boolean;
   };
 }
 
@@ -38,7 +36,6 @@ export interface Repository {
   forksCount: number;
   openIssuesCount: number;
   isPrivate: boolean;
-  isDemo?: boolean;
   lastAnalyzedAt?: string;
   analysisStatus?: 'not_analyzed' | 'queued' | 'processing' | 'completed' | 'failed';
   lastSyncedAt?: string;
@@ -120,7 +117,6 @@ export interface Analysis {
   status: 'queued' | 'processing' | 'completed' | 'failed';
   commitSha?: string;
   branch?: string;
-  isDemo?: boolean;
   fileTreeSummary?: {
     totalFiles: number;
     totalLines: number;
@@ -195,7 +191,6 @@ export interface VerifiedSkill {
   confidenceScore: number;
   proficiencyLevel: 'beginner' | 'intermediate' | 'advanced' | 'expert';
   verificationStatus?: 'verified' | 'detected_unverified';
-  isDemo?: boolean;
   evidenceList: SkillEvidence[];
   createdAt?: string;
 }
@@ -267,7 +262,6 @@ export interface InterviewQuestion {
   modelAnswer: string;
   explanation: string;
   evaluationCriteria: string[];
-  isDemo?: boolean;
   createdAt?: string;
 }
 

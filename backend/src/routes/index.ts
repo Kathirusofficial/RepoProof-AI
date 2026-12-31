@@ -22,13 +22,14 @@ router.get('/health', (_req, res) => {
     database: getDBStatus(),
     aiEngine: {
       provider: 'Google Gemini',
-      configured: Boolean(env.GEMINI_API_KEY),
-      mode: Boolean(env.GEMINI_API_KEY)
+      configured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0),
+      model: env.GEMINI_MODEL,
+      mode: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0)
         ? `${env.GEMINI_MODEL}-live`
-        : 'static-code-heuristic-fallback',
-      notice: Boolean(env.GEMINI_API_KEY)
-        ? 'Gemini API active for structured inference'
-        : 'Gemini API key not configured. Using deterministic static code heuristic analyzer.',
+        : 'unavailable',
+      notice: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim().length > 0)
+        ? 'Gemini API configured for live inference'
+        : 'GEMINI_API_KEY not configured. AI analysis and interview endpoints return HTTP 503.',
     },
   });
 });

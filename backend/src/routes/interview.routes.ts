@@ -8,13 +8,14 @@ import {
   getQuestionAnswer,
 } from '../controllers/interviewController';
 import { authenticate } from '../middleware/auth';
+import { aiRateLimiter } from '../middleware/rateLimiter';
 
 const router = Router();
 
 // Phase 3: Interactive Interview Session Endpoints
-router.post('/generate', authenticate, createInterviewSession);
+router.post('/generate', authenticate, aiRateLimiter, createInterviewSession);
 router.get('/session/:id', authenticate, getInterviewSession);
-router.post('/:id/answer', authenticate, submitInterviewAnswer);
+router.post('/:id/answer', authenticate, aiRateLimiter, submitInterviewAnswer);
 router.get('/:id/results', authenticate, getInterviewSessionResults);
 router.get('/:id', authenticate, getInterviewSession);
 

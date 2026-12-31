@@ -7,7 +7,7 @@ import {
   Share2,
   Download,
   Filter,
-  Sparkles,
+  FileSearch,
   ExternalLink,
   Info,
   ChevronRight,
@@ -30,10 +30,12 @@ export const SkillVerificationPage: React.FC = () => {
   );
   const [copiedLink, setCopiedLink] = useState(false);
 
-  const categories = ['all', 'backend', 'architecture', 'devops', 'frontend', 'database'];
+  const categories = ['all', 'backend', 'security', 'architecture', 'devops', 'frontend', 'database'];
 
   const filteredSkills = activeSkills.filter((s) => {
-    const matchesCat = selectedCategory === 'all' || s.category === selectedCategory;
+    const matchesCat =
+      selectedCategory === 'all' ||
+      (s.category || '').toLowerCase() === selectedCategory.toLowerCase();
     const hasEvidence = s.evidenceList && s.evidenceList.length > 0;
     const matchesEvidence =
       evidenceFilter === 'all' ||
@@ -64,24 +66,20 @@ export const SkillVerificationPage: React.FC = () => {
             <Award className="w-6 h-6 text-proof-emerald" />
             <h1 className="text-xl font-bold text-white">Verified Developer Skills Report</h1>
             <Badge variant="emerald" size="sm" icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-              100% Code-Backed
+              Evidence-Grounded
             </Badge>
-            {activeRepo?.isDemo ? (
-              <Badge variant="amber" size="sm">
-                Sample Dataset (Demo)
-              </Badge>
-            ) : (
-              <Badge variant="emerald" size="sm">
-                Live GitHub Verified
+            {activeRepo && (
+              <Badge variant="cyan" size="sm">
+                Live GitHub Repository
               </Badge>
             )}
           </div>
           <p className="text-xs text-slate-400">
             Repository Evidence:{' '}
             <span className="font-mono text-slate-200">
-              {activeRepo ? activeRepo.fullName : 'Active Repositories'}
+              {activeRepo ? activeRepo.fullName : 'No repository selected'}
             </span>{' '}
-            &bull; Strict verification rule enforced: zero hallucinations.
+            &bull; Code-verified skills are separated from manifest-detected dependencies.
           </p>
         </div>
 
@@ -105,20 +103,21 @@ export const SkillVerificationPage: React.FC = () => {
         </div>
       </div>
 
-      {/* AI Grounded Insights Callout */}
-      {activeAnalysis?.aiAnalysis && (
-        <div className="p-4 rounded-xl bg-proof-indigo/10 border border-proof-indigo/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+      {/* Repository Intelligence Callout */}
+      {activeAnalysis?.aiAnalysis?.status === 'completed' && (
+        <div className="p-4 rounded-lg bg-surface-card border border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-proof-indigo shrink-0" />
-            <span className="text-slate-200">
-              <strong className="text-white">Gemini 1.5 Deep Technical Analysis</strong> is attached to this repository with verified architectural strengths and weakness detections.
+            <FileSearch className="w-4 h-4 text-proof-cyan shrink-0" />
+            <span className="text-slate-300">
+              <strong className="text-white">Repository Intelligence</strong>{' '}
+              report is attached with architectural observations and validated code findings.
             </span>
           </div>
           <NavLink
             to={`/repositories/${activeRepo?._id}/analysis`}
             className="text-proof-cyan hover:underline font-mono flex items-center gap-1 shrink-0"
           >
-            View AI Analysis <ChevronRight className="w-3.5 h-3.5" />
+            View Intelligence Report <ChevronRight className="w-3.5 h-3.5" />
           </NavLink>
         </div>
       )}
@@ -199,8 +198,8 @@ export const SkillVerificationPage: React.FC = () => {
                   onClick={() => setSelectedSkillId(skill._id)}
                   className={`p-4 rounded-lg border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-surface-elevated border-proof-emerald shadow-glow'
-                      : 'bg-surface-card border-surface-border hover:border-slate-600'
+                      ? 'bg-surface-elevated border-proof-emerald'
+                      : 'bg-surface-card border-surface-border hover:border-surface-border-light'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-2">
@@ -244,18 +243,14 @@ export const SkillVerificationPage: React.FC = () => {
                 <div className="flex items-start justify-between border-b border-surface-border pb-4">
                   <div>
                     <div className="flex items-center gap-2 mb-2">
-                      <Badge variant="emerald" size="sm">
-                        Verified Skill Citation
+                      <Badge
+                        variant={selectedSkill.verificationStatus === 'detected_unverified' ? 'cyan' : 'emerald'}
+                        size="sm"
+                      >
+                        {selectedSkill.verificationStatus === 'detected_unverified'
+                          ? 'Manifest-Detected'
+                          : 'Code-Verified Evidence'}
                       </Badge>
-                      {selectedSkill.isDemo ? (
-                        <Badge variant="amber" size="sm">
-                          Demo Data
-                        </Badge>
-                      ) : (
-                        <Badge variant="emerald" size="sm">
-                          Live Code Proof
-                        </Badge>
-                      )}
                     </div>
                     <h3 className="text-lg font-bold text-white">
                       {selectedSkill.skillName}
@@ -310,9 +305,9 @@ export const SkillVerificationPage: React.FC = () => {
                 <div className="pt-4 border-t border-surface-border flex items-center justify-between text-xs font-mono text-slate-500">
                   <div className="flex items-center gap-1.5 text-proof-emerald">
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Cryptographically verified against git repository</span>
+                    <span>Extracted directly from imported GitHub source files</span>
                   </div>
-                  <span>Immutable Report</span>
+                  <span>Persisted in MongoDB</span>
                 </div>
               </Card>
             ) : (

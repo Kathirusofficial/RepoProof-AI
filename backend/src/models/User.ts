@@ -31,6 +31,11 @@ const UserSchema: Schema = new Schema(
     avatarUrl: {
       type: String,
     },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
     name: {
       type: String,
       required: true,
@@ -49,7 +54,6 @@ const UserSchema: Schema = new Schema(
       theme: { type: String, enum: ['dark', 'light'], default: 'dark' },
       emailNotifications: { type: Boolean, default: true },
       publicProfile: { type: Boolean, default: true },
-      customGeminiApiKey: { type: String, select: false },
     },
   },
   {

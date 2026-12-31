@@ -1,6 +1,16 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim();
+
+if (import.meta.env.PROD && !rawApiUrl) {
+  throw new Error(
+    'Configuration error: VITE_API_URL is missing from this production build.'
+  );
+}
+
+const API_BASE_URL = import.meta.env.PROD
+  ? rawApiUrl
+  : rawApiUrl || 'http://localhost:5000/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -9,7 +19,7 @@ export const apiClient = axios.create({
   },
 });
 
-// Attach JWT token from sessionStorage/localStorage
+// Attach JWT token from localStorage
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('repoproof_token');
   if (token) {
@@ -17,6 +27,23 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Clear invalid/expired JWT token globally on 401 responses from protected endpoints
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const reqUrl: string = error.config?.url || '';
+    const isAuthAttempt = reqUrl.includes('/auth/login') || reqUrl.includes('/auth/register');
+    const isPublicReport = reqUrl.includes('/public/reports/');
+
+    if (status === 401 && !isAuthAttempt && !isPublicReport) {
+      localStorage.removeItem('repoproof_token');
+      window.dispatchEvent(new CustomEvent('repoproof:unauthorized'));
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const api = {
   // Auth
@@ -31,8 +58,7 @@ export const api = {
 
   // Repositories
   repos: {
-    list: (params?: { type?: 'all' | 'live' | 'demo' }) =>
-      apiClient.get('/repositories', { params }),
+    list: () => apiClient.get('/repositories'),
     import: (repoUrlOrName: string) =>
       apiClient.post('/repositories/import', { repoUrlOrName }),
     getById: (id: string) => apiClient.get(`/repositories/${id}`),

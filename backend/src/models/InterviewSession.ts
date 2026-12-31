@@ -24,6 +24,7 @@ const FeedbackSchema = new Schema(
 
 const SessionQuestionSchema = new Schema(
   {
+    _id: { type: String, required: true },
     question: { type: String, required: true },
     category: { type: String, required: true },
     difficulty: {
@@ -48,7 +49,7 @@ const SessionQuestionSchema = new Schema(
     score: { type: Number, min: 0, max: 100 },
     feedback: FeedbackSchema,
   },
-  { _id: true }
+  { _id: false }
 );
 
 const InterviewSessionSchema = new Schema(

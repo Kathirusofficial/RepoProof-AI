@@ -37,6 +37,7 @@ export interface GitHubTreeItem {
 
 export class GitHubService {
   private client: AxiosInstance;
+  private isTokenConfigured = false;
   private lastRateLimit: GitHubRateLimit = {
     limit: 60,
     remaining: 60,
@@ -55,6 +56,7 @@ export class GitHubService {
 
     if (token && token.trim() !== '') {
       headers['Authorization'] = `Bearer ${token.trim()}`;
+      this.isTokenConfigured = true;
       this.lastRateLimit.isAuthenticated = true;
       this.lastRateLimit.limit = 5000;
       this.lastRateLimit.remaining = 5000;
@@ -97,7 +99,7 @@ export class GitHubService {
       reset,
       used,
       resetInSeconds,
-      isAuthenticated: Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim() !== ''),
+      isAuthenticated: this.isTokenConfigured,
     };
   }
 
@@ -150,13 +152,18 @@ export class GitHubService {
       return response.data;
     } catch (error: any) {
       if (error.response?.status === 404) {
-        throw new Error(`Repository "${owner}/${repo}" was not found or is private/inaccessible on GitHub.`);
+        const err: any = new Error(`Repository "${owner}/${repo}" was not found or is private/inaccessible on GitHub.`);
+        err.status = 404;
+        throw err;
       }
-      if (error.response?.status === 403) {
+      if (error.response?.status === 403 || error.response?.status === 429) {
         const resetTime = new Date(this.lastRateLimit.reset * 1000).toLocaleTimeString();
-        throw new Error(
-          `GitHub API rate limit exceeded (Remaining: 0). Limit resets at ${resetTime}. Configure an optional GITHUB_TOKEN in backend/.env for 5,000 requests/hour.`
+        const err: any = new Error(
+          `GitHub API rate limit exceeded (Remaining: ${this.lastRateLimit.remaining}). Limit resets at ${resetTime}. Configure an optional GITHUB_TOKEN on the backend for 5,000 requests/hour.`
         );
+        err.status = 429;
+        err.code = 'GITHUB_RATE_LIMITED';
+        throw err;
       }
       logger.error(`GitHub API error fetching ${owner}/${repo}: ${error.message}`);
       throw new Error(`Failed to fetch repository metadata from GitHub: ${error.message}`);
@@ -239,12 +246,17 @@ export class GitHubService {
     ref = 'main'
   ): Promise<{ content: string; size: number; sha: string } | null> {
     try {
+      const encodedPath = filePath
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/');
+      const encodedRef = encodeURIComponent(ref);
       const response = await this.client.get<{
         content: string;
         encoding: string;
         size: number;
         sha: string;
-      }>(`/repos/${owner}/${repo}/contents/${filePath}?ref=${ref}`);
+      }>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}?ref=${encodedRef}`);
 
       // Size security check: maximum 100KB per file
       if (response.data.size > 102400) {
@@ -263,6 +275,15 @@ export class GitHubService {
 
       return null;
     } catch (err: any) {
+      const status = err.response?.status;
+      if (status === 429 || (status === 403 && this.lastRateLimit.remaining === 0)) {
+        const resetTime = new Date(this.lastRateLimit.reset * 1000).toLocaleTimeString();
+        const rateLimitError = Object.assign(
+          new Error(`GitHub API rate limit exceeded while fetching ${filePath}. Resets at ${resetTime}.`),
+          { status: 429, code: 'GITHUB_RATE_LIMITED' }
+        );
+        throw rateLimitError;
+      }
       logger.debug(`Could not fetch content for ${filePath} in ${owner}/${repo}: ${err.message}`);
       return null;
     }

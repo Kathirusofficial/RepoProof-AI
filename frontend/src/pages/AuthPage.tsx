@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Card } from '../components/ui/Card';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 
 export const AuthPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -16,8 +17,9 @@ export const AuthPage: React.FC = () => {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGitHubLoading, setIsGitHubLoading] = useState(false);
 
-  const { login, register, loginAsDemo } = useAuth();
+  const { login, register } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -28,21 +30,44 @@ export const AuthPage: React.FC = () => {
     try {
       if (isRegister) {
         if (!name.trim()) throw new Error('Full name is required');
-        await register(name, email, password);
+        if (password.length < 8) throw new Error('Password must be at least 8 characters long');
+        await register(name.trim(), email.trim(), password);
       } else {
-        await login(email, password);
+        await login(email.trim(), password);
       }
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.response?.data?.error?.message || err.message || 'Authentication failed');
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          err.message ||
+          'Authentication failed'
+      );
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleDemoLogin = () => {
-    loginAsDemo();
-    navigate('/dashboard');
+  const handleGitHubAuth = async () => {
+    setError(null);
+    setIsGitHubLoading(true);
+    try {
+      const res = await api.auth.getGitHubAuthUrl();
+      if (res.data?.data?.configured && res.data?.data?.url) {
+        window.location.href = res.data.data.url;
+      } else {
+        setError(
+          'GitHub OAuth is not configured on this server. Sign in with email and import public GitHub repositories directly.'
+        );
+      }
+    } catch (err: any) {
+      setError(
+        err.response?.data?.error?.message ||
+          'GitHub OAuth is not configured on this server. Use email registration/login and import public GitHub repositories directly.'
+      );
+    } finally {
+      setIsGitHubLoading(false);
+    }
   };
 
   return (
@@ -50,8 +75,8 @@ export const AuthPage: React.FC = () => {
       {/* Brand Header */}
       <div className="mb-8 text-center flex flex-col items-center">
         <NavLink to="/" className="flex items-center gap-2.5 mb-2">
-          <div className="w-10 h-10 rounded-lg bg-proof-emerald/10 border border-proof-emerald/30 flex items-center justify-center text-proof-emerald shadow-glow">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="w-9 h-9 rounded-md bg-proof-emerald/10 border border-proof-emerald/25 flex items-center justify-center text-proof-emerald">
+            <ShieldCheck className="w-5 h-5" />
           </div>
           <span className="font-bold tracking-tight text-white font-mono text-xl">RepoProof AI</span>
         </NavLink>
@@ -99,15 +124,16 @@ export const AuthPage: React.FC = () => {
             </div>
           )}
 
-          {/* GitHub Auth Option */}
+          {/* Real GitHub OAuth Option */}
           <Button
             type="button"
             variant="secondary"
             className="w-full mb-4 font-mono text-xs py-2.5"
-            onClick={handleDemoLogin}
+            onClick={handleGitHubAuth}
+            isLoading={isGitHubLoading}
             icon={<Github className="w-4 h-4" />}
           >
-            Continue with GitHub
+            Continue with GitHub OAuth
           </Button>
 
           <div className="relative my-4 flex items-center justify-center">
@@ -117,12 +143,12 @@ export const AuthPage: React.FC = () => {
             </span>
           </div>
 
-          {/* Standard Form */}
+          {/* Standard Backend-Authenticated Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (
               <Input
                 label="Full Name"
-                placeholder="Alex Rivera"
+                placeholder="Your full name"
                 icon={<User className="w-4 h-4" />}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -133,7 +159,7 @@ export const AuthPage: React.FC = () => {
             <Input
               label="Email Address"
               type="email"
-              placeholder="alex@repoproof.ai"
+              placeholder="you@example.com"
               icon={<Mail className="w-4 h-4" />}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -143,11 +169,12 @@ export const AuthPage: React.FC = () => {
             <Input
               label="Password"
               type="password"
-              placeholder="••••••••••••"
+              placeholder={isRegister ? 'Minimum 8 characters' : 'Enter your password'}
               icon={<Lock className="w-4 h-4" />}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              minLength={isRegister ? 8 : 1}
             />
 
             <Button
@@ -156,30 +183,15 @@ export const AuthPage: React.FC = () => {
               isLoading={isLoading}
               icon={<ArrowRight className="w-4 h-4" />}
             >
-              {isRegister ? 'Create Verified Account' : 'Sign In'}
+              {isRegister ? 'Create Account' : 'Sign In'}
             </Button>
           </form>
-
-          {/* Demo Login Quick Pass */}
-          <div className="mt-6 pt-4 border-t border-surface-border space-y-2">
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              className="w-full p-2.5 rounded border border-dashed border-amber-500/40 bg-amber-500/5 hover:bg-amber-500/10 text-xs font-mono text-amber-400 flex items-center justify-center gap-2 transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              <span>Instant Test Access (Simulated Demo Developer)</span>
-            </button>
-            <p className="text-[11px] text-center font-mono text-slate-500">
-              Simulated session with pre-seeded baseline repositories for QA review.
-            </p>
-          </div>
         </Card>
 
         {/* Security Disclaimers */}
         <div className="mt-6 text-center text-xs text-slate-500 font-mono space-y-1">
-          <p>Read-only repository inspection. We never execute code.</p>
-          <p>Zero Gemini API keys are bundled or exposed on client browsers.</p>
+          <p>Passwords are hashed with bcrypt and sessions use signed JWT tokens.</p>
+          <p>Read-only repository inspection. Imported code is never executed.</p>
         </div>
       </div>
     </div>

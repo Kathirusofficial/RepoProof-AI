@@ -23,12 +23,17 @@ export const sendError = (
   statusCode = 400,
   details?: any
 ): Response => {
+  const isProdInternalError = process.env.NODE_ENV === 'production' && statusCode === 500;
+  const safeMessage = isProdInternalError
+    ? 'Internal server error occurred'
+    : message || 'Internal server error';
+
   const response: ApiResponse = {
     success: false,
     error: {
       code,
-      message,
-      details,
+      message: safeMessage,
+      ...(isProdInternalError || details === undefined ? {} : { details }),
     },
     timestamp: new Date().toISOString(),
   };

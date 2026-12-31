@@ -1,12 +1,14 @@
 import PDFDocument from 'pdfkit';
 import { IReport } from '../types';
+import { sanitizeReportForDisplay } from './reportService';
 
 export class PdfReportService {
   /**
    * Generates a multi-page, publication-quality PDF report for the given report model.
    * Returns a Buffer containing the complete PDF binary.
    */
-  public static async generateReportPdf(report: IReport): Promise<Buffer> {
+  public static async generateReportPdf(rawReport: IReport): Promise<Buffer> {
+    const report = sanitizeReportForDisplay(rawReport);
     return new Promise<Buffer>((resolve, reject) => {
       try {
         const doc = new PDFDocument({
@@ -276,11 +278,11 @@ export class PdfReportService {
           doc.y += 14;
         }
 
-        // Category 3: AI-Inferred Insights
-        doc.font('Helvetica-Bold').fontSize(10).fillColor('#7c3aed') // purple-600
-          .text('Category 3: AI-Inferred Architectural Insights (Google Gemini)');
+        // Category 3: Repository Analysis & Architectural Insights
+        doc.font('Helvetica-Bold').fontSize(10).fillColor('#0284c7')
+          .text('Category 3: Repository Analysis & Architectural Insights');
         doc.font('Helvetica').fontSize(8).fillColor(cMuted)
-          .text('High-level architectural patterns inferred by Gemini from the repository context.', { lineGap: 6 });
+          .text('High-level architectural observations derived from repository structure and source context.', { lineGap: 6 });
 
         const aiInsights = report.verificationCategories?.aiInferred || [];
         if (aiInsights.length > 0) {
@@ -290,14 +292,14 @@ export class PdfReportService {
             doc.font('Helvetica-Bold').fontSize(8).fillColor(cPrimary)
               .text(ai.title, margin + 8, aiY + 6, { continued: true })
               .font('Helvetica').fontSize(7).fillColor(cMuted)
-              .text(`  —  Model: ${ai.source}`);
+              .text('  —  Source: Repository Analysis');
             doc.font('Helvetica').fontSize(7.5).fillColor(cSecondary)
               .text(ai.description, margin + 8, aiY + 18, { width: contentWidth - 16, height: 14, ellipsis: true });
             doc.y = aiY + 38;
           }
         } else {
           doc.font('Helvetica-Oblique').fontSize(8).fillColor(cMuted)
-            .text('No AI-inferred observations recorded for this repository.', margin, doc.y + 4);
+            .text('No deep architecture observations recorded for this repository.', margin, doc.y + 4);
           doc.y += 14;
         }
 
@@ -409,7 +411,7 @@ export class PdfReportService {
           .text('VERIFICATION ATTESTATION', margin + 12, doc.y + 8);
         doc.font('Helvetica').fontSize(7.5).fillColor('#cbd5e1')
           .text(
-            'This artifact was compiled by RepoProof AI through static analysis of publicly accessible repository commits and verified by the Google Gemini API. Line references and evidence excerpts correspond strictly to repository source code.',
+            'This artifact was compiled by RepoProof AI through static and contextual analysis of publicly accessible repository commits. Line references and evidence excerpts correspond strictly to repository source code.',
             margin + 12,
             doc.y + 20,
             { width: contentWidth - 24 }

@@ -73,8 +73,9 @@ export const connectDB = async (): Promise<boolean> => {
   }
 
   // 2. Connection Options
+  const resolvedDbName = process.env.MONGODB_DB_NAME?.trim() || 'repoproof';
   const mongooseOptions: mongoose.ConnectOptions = {
-    dbName: 'repoproof',
+    dbName: resolvedDbName,
     serverSelectionTimeoutMS: isProduction ? 10000 : 8000,
     connectTimeoutMS: isProduction ? 15000 : 10000,
     socketTimeoutMS: 45000,
